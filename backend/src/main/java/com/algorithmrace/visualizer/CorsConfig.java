@@ -21,8 +21,8 @@ public class CorsConfig {
       @Override
       public void addCorsMappings(CorsRegistry registry) {
         registry
-            .addMapping("/api/**")
-            .allowedOrigins(allowedOrigins)
+            .addMapping("/**")
+            .allowedOriginPatterns(allowedOrigins)
             .allowedMethods("GET", "POST", "OPTIONS")
             .allowedHeaders("Content-Type", "Accept", "Origin")
             .maxAge(3600);
