@@ -70,13 +70,11 @@ export function Sidebar({
               marginBottom: collapsed && !mobileOpen ? '16px' : '24px' 
             }}
           >
-            <div
+            <button
+              type="button"
               className="brand-link-wrapper"
-              role="button"
-              tabIndex={0}
               aria-label="Go to Overview"
               onClick={() => handleNav('landing')}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleNav('landing'); } }}
               style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <AlgoRaceLogo
@@ -84,7 +82,7 @@ export function Sidebar({
                 showText={!collapsed || Boolean(mobileOpen)}
                 tagline="Benchmark Engine"
               />
-            </div>
+            </button>
             {mobileOpen && onMobileClose && (
               <button type="button" className="mobile-close-btn" onClick={onMobileClose} aria-label="Close sidebar">
                 <X size={20} />

@@ -47,15 +47,51 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
+    const resolvedScheme = accessibilityMode === 'high-contrast' ? 'dark' : themeMode;
     document.documentElement.setAttribute('data-theme', themeMode);
     document.documentElement.dataset.theme = themeMode;
-    localStorage.setItem(STORAGE_KEY_THEME, themeMode);
-  }, [themeMode]);
+    document.documentElement.setAttribute('data-accessibility', accessibilityMode);
+
+    const schemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (schemeMeta) {
+      schemeMeta.content = resolvedScheme;
+    }
+
+    const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      themeColorMeta.content =
+        accessibilityMode === 'high-contrast'
+          ? '#000000'
+          : resolvedScheme === 'light'
+            ? '#f4f6fb'
+            : '#07080e';
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEY_THEME, themeMode);
+      localStorage.setItem(STORAGE_KEY_ACCESSIBILITY, accessibilityMode);
+    } catch {
+      // ignore storage write errors
+    }
+  }, [themeMode, accessibilityMode]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-accessibility', accessibilityMode);
-    localStorage.setItem(STORAGE_KEY_ACCESSIBILITY, accessibilityMode);
-  }, [accessibilityMode]);
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY_THEME && (event.newValue === 'light' || event.newValue === 'dark')) {
+        setThemeModeState(event.newValue);
+      } else if (
+        event.key === STORAGE_KEY_ACCESSIBILITY &&
+        (event.newValue === 'default' ||
+          event.newValue === 'deuteranopia' ||
+          event.newValue === 'protanopia' ||
+          event.newValue === 'high-contrast')
+      ) {
+        setAccessibilityModeState(event.newValue);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   const setThemeMode = (mode: ThemeMode) => {
     setThemeModeState(mode);

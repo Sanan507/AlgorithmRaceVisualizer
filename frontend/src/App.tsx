@@ -119,6 +119,7 @@ function AppContent() {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('dialog[open], [role="dialog"]')) return;
 
       if (e.key === 'Escape' || e.key === '0') {
         setActive('landing');

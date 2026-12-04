@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Share2, Check, Copy, ExternalLink, X, Sparkles, Layers, Code2, Link } from 'lucide-react';
 import { ShareableBenchmarkConfig, generateShareableUrl } from '../utils/shareableBenchmark';
 import { useAudio } from '../context/AudioContext';
+import { ModalDialog } from './ModalDialog';
 
 interface ShareBenchmarkModalProps {
   isOpen: boolean;
@@ -32,18 +33,6 @@ export const ShareBenchmarkModal: React.FC<ShareBenchmarkModalProps> = ({
 
   const embedSnippet = `<iframe src="${embedUrl}" width="100%" height="${embedHeight}" frameborder="0" loading="lazy" style="border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 12px 32px rgba(0,0,0,0.5);"></iframe>`;
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
 
   const handleCopyLink = () => {
@@ -71,8 +60,13 @@ export const ShareBenchmarkModal: React.FC<ShareBenchmarkModalProps> = ({
     : `${config.datasetType || 'Random'} Dataset (${config.size || 30} elements)`;
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
-      <div className="modal-card share-benchmark-modal-card" onClick={(e) => e.stopPropagation()}>
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="share-modal-title"
+      className="share-dialog-shell"
+    >
+      <div className="modal-card share-benchmark-modal-card">
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div className="share-icon-badge">
@@ -265,7 +259,7 @@ export const ShareBenchmarkModal: React.FC<ShareBenchmarkModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };
 

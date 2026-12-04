@@ -522,7 +522,7 @@ function simulateSingleSearchingAlgorithm(
   target: number
 ): WorkerLaneResult {
   const requiresSorted = algo.includes('Binary') || algo.includes('Jump') || algo.includes('Interpolation') || algo.includes('Exponential') || algo.includes('Ternary');
-  const arr = requiresSorted ? [...rawArr].sort((a, b) => a - b) : [...rawArr];
+  const arr = requiresSorted ? rawArr.toSorted((a, b) => a - b) : [...rawArr];
   const frames: WorkerFrame[] = [];
   let comparisons = 0;
   let steps = 0;

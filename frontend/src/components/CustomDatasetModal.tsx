@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Sliders, Activity, Check, X } from 'lucide-react';
+import { ModalDialog } from './ModalDialog';
 
 export interface CustomDatasetModalProps {
   isOpen: boolean;
@@ -91,14 +92,18 @@ export function CustomDatasetModal({
   };
 
   return (
-    <div className="modal-backdrop">
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="custom-dataset-modal-title"
+    >
       <div className="modal-card">
         <header className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sliders size={20} className="text-indigo-400" />
-            <h3>Mathematical Dataset Generator</h3>
+            <h3 id="custom-dataset-modal-title">Mathematical Dataset Generator</h3>
           </div>
-          <button type="button" className="close-btn" onClick={onClose}>
+          <button type="button" className="close-btn" onClick={onClose} aria-label="Close modal">
             <X size={18} />
           </button>
         </header>
@@ -154,6 +159,6 @@ export function CustomDatasetModal({
           </button>
         </footer>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

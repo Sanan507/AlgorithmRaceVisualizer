@@ -108,7 +108,7 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
       }
       const previewLanes: RaceLaneResponse[] = algorithms.map((name) => {
         const isLinear = name.toLowerCase().includes('linear');
-        const laneArr = isLinear ? [...parsedCustomArray] : [...parsedCustomArray].sort((a, b) => a - b);
+        const laneArr = isLinear ? [...parsedCustomArray] : parsedCustomArray.toSorted((a, b) => a - b);
         return {
           name,
           complexity: catalog?.complexity?.[name]?.worst || 'O(log n)',
@@ -173,7 +173,7 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
     const baseArr = dataset ?? generateDataset(effectiveSize, datasetType);
     const fallbackLanes: RaceLaneResponse[] = algorithms.map((name) => {
       const isLinear = name.toLowerCase().includes('linear');
-      const laneArr = isLinear ? [...baseArr] : [...baseArr].sort((a, b) => a - b);
+      const laneArr = isLinear ? [...baseArr] : baseArr.toSorted((a, b) => a - b);
       return {
         name,
         complexity: catalog?.complexity?.[name]?.worst || 'O(log n)',

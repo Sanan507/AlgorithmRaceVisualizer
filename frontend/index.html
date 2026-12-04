@@ -2,11 +2,31 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="AlgoRace — Visualize, compare, and benchmark sorting, searching, and pathfinding algorithms in real time." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0b0b1e" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#07080e" />
+    <script>
+      try {
+        var savedTheme = localStorage.getItem('algorace_theme_mode');
+        if (savedTheme !== 'light' && savedTheme !== 'dark') {
+          var legacyDark = localStorage.getItem('algorace_dark_mode');
+          if (legacyDark !== null) savedTheme = JSON.parse(legacyDark) ? 'dark' : 'light';
+        }
+        var theme = savedTheme === 'light' ? 'light' : 'dark';
+        var a11y = localStorage.getItem('algorace_accessibility_mode');
+        if (a11y !== 'deuteranopia' && a11y !== 'protanopia' && a11y !== 'high-contrast') a11y = 'default';
+        var scheme = a11y === 'high-contrast' ? 'dark' : theme;
+        var root = document.documentElement;
+        root.setAttribute('data-theme', theme);
+        root.setAttribute('data-accessibility', a11y);
+        var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+        if (schemeMeta) schemeMeta.content = scheme;
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.content = a11y === 'high-contrast' ? '#000000' : (scheme === 'light' ? '#f4f6fb' : '#07080e');
+      } catch (e) {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">

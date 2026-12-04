@@ -406,7 +406,7 @@ export function exportComparisonSnapshot(options: SnapshotExportOptions) {
   ctx.fillText('LEADERBOARD RANKING', rightColX + 16, rightY + 28);
 
   // Sort lanes for ranking
-  const rankedLanes = [...laneData].sort((a, b) => {
+  const rankedLanes = laneData.toSorted((a, b) => {
     if (a.done && !b.done) return -1;
     if (!a.done && b.done) return 1;
     if (a.timeMs !== b.timeMs) return a.timeMs - b.timeMs;

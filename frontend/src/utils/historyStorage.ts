@@ -40,7 +40,7 @@ export function appendHistory(entry: RaceHistoryEntry): void {
   try {
     const history = getHistory();
     // Pre-sort lanes into ranked order by timeMs, comparisons
-    const sortedLanes = [...entry.lanes].sort((a, b) => {
+    const sortedLanes = entry.lanes.toSorted((a, b) => {
       if (a.timeMs !== b.timeMs) return a.timeMs - b.timeMs;
       return a.comparisons - b.comparisons;
     });

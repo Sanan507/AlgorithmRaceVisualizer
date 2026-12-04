@@ -349,7 +349,13 @@ export const TreesPage: React.FC = () => {
                   className="tree-num-input"
                   value={insertInput}
                   onChange={(e) => setInsertInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') handleInsert(); }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                      handleInsert();
+                    }
+                  }}
                   placeholder="Val..."
                   aria-label="Node value to insert"
                 />
@@ -369,7 +375,13 @@ export const TreesPage: React.FC = () => {
                   className="tree-num-input"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') handleSearch(); }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                      handleSearch();
+                    }
+                  }}
                   placeholder="Val..."
                   aria-label="Node value to search"
                 />

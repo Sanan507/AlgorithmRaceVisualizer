@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { CatalogResponse } from '../models/types';
+import { ModalDialog } from '../components/ModalDialog';
 import { 
   Trophy, 
   Clock, 
@@ -610,7 +611,7 @@ export function HistoryPage({ catalog }: { catalog: CatalogResponse }) {
       return matchesArena && matchesSearch;
     });
 
-    result = [...result].sort((a, b) => {
+    result = result.toSorted((a, b) => {
       if (sortOrder === 'newest') {
         return new Date(b.date).getTime() - new Date(a.date).getTime();
       }
@@ -835,20 +836,29 @@ export function HistoryPage({ catalog }: { catalog: CatalogResponse }) {
           </div>
 
           {/* Clear History Confirmation Modal */}
-          {showClearConfirm && (
-            <div className="history-modal-overlay">
-              <div className="history-modal-content" style={{ maxWidth: '400px', textAlign: 'center' }}>
-                <h3 style={{ marginBottom: '12px', color: '#ef4444' }}>Clear Session History?</h3>
-                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '24px' }}>
-                  This action will permanently remove all persistent benchmark session records from local storage.
-                </p>
-                <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-                  <button className="btn btn-secondary" onClick={() => setShowClearConfirm(false)}>Cancel</button>
-                  <button className="btn btn-primary" style={{ background: '#ef4444' }} onClick={handleClearHistory}>Confirm Clear</button>
-                </div>
+          <ModalDialog
+            isOpen={showClearConfirm}
+            onClose={() => setShowClearConfirm(false)}
+            ariaLabelledBy="clear-history-modal-title"
+            className="history-confirm-dialog-shell"
+          >
+            <div className="history-modal-content" style={{ maxWidth: '400px', textAlign: 'center' }}>
+              <h3 id="clear-history-modal-title" style={{ marginBottom: '12px', color: '#ef4444' }}>
+                Clear Session History?
+              </h3>
+              <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: '24px' }}>
+                This action will permanently remove all persistent benchmark session records from local storage.
+              </p>
+              <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                <button type="button" className="btn btn-secondary" autoFocus onClick={() => setShowClearConfirm(false)}>
+                  Cancel
+                </button>
+                <button type="button" className="btn btn-primary" style={{ background: '#ef4444' }} onClick={handleClearHistory}>
+                  Confirm Clear
+                </button>
               </div>
             </div>
-          )}
+          </ModalDialog>
 
           {processedHistory.length === 0 ? (
             <div style={{ padding: '40px', textAlign: 'center', color: 'var(--muted)' }}>
@@ -952,17 +962,24 @@ export function HistoryPage({ catalog }: { catalog: CatalogResponse }) {
         </section>
 
         {/* Detailed History Inspector Modal */}
-        {selectedEntryModal && (
-          <div className="history-modal-overlay" onClick={() => setSelectedEntryModal(null)}>
-            <div className="history-modal-content" onClick={(e) => e.stopPropagation()}>
+        <ModalDialog
+          isOpen={Boolean(selectedEntryModal)}
+          onClose={() => setSelectedEntryModal(null)}
+          ariaLabelledBy="session-breakdown-modal-title"
+          className="history-detail-dialog-shell"
+        >
+          {selectedEntryModal && (
+            <div className="history-modal-content">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <h3 id="session-breakdown-modal-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <Trophy size={20} className="text-amber-400" />
                   Race Session Breakdown
                 </h3>
                 <button
+                  type="button"
                   style={{ background: 'transparent', border: 0, color: 'var(--muted)', cursor: 'pointer' }}
                   onClick={() => setSelectedEntryModal(null)}
+                  aria-label="Close session breakdown"
                 >
                   <X size={20} />
                 </button>
@@ -1020,14 +1037,14 @@ export function HistoryPage({ catalog }: { catalog: CatalogResponse }) {
               </div>
 
               <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                <button className="btn btn-secondary" onClick={() => setSelectedEntryModal(null)}>Close</button>
-                <button className="btn btn-primary" onClick={() => handleReplayRace(selectedEntryModal)}>
+                <button type="button" className="btn btn-secondary" onClick={() => setSelectedEntryModal(null)}>Close</button>
+                <button type="button" className="btn btn-primary" onClick={() => handleReplayRace(selectedEntryModal)}>
                   <RotateCcw size={16} /> Race Again (Rematch)
                 </button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </ModalDialog>
 
         {/* Interactive Algorithm Explorer */}
         <section className="panel" style={{ padding: '28px', marginBottom: '32px' }}>

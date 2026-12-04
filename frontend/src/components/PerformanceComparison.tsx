@@ -297,7 +297,7 @@ export function PerformanceComparison({
   // Calculate live ranking
   const isAnyActive = laneData.some((l) => l.done || l.opValue > 0 || (playing && l.timeMs > 0));
   const rankedLanes = isAnyActive
-    ? [...laneData].sort((a, b) => {
+    ? laneData.toSorted((a, b) => {
         if (a.done && !b.done) return -1;
         if (!a.done && b.done) return 1;
         if (a.timeMs !== b.timeMs) {
@@ -312,7 +312,7 @@ export function PerformanceComparison({
   let efficiencyText = '';
   
   if (finishedLanes.length >= 2) {
-    const sortedFinished = [...finishedLanes].sort((a, b) => a.timeMs - b.timeMs);
+    const sortedFinished = finishedLanes.toSorted((a, b) => a.timeMs - b.timeMs);
     const fastest = sortedFinished[0];
     const slowest = sortedFinished[sortedFinished.length - 1];
 
@@ -326,8 +326,8 @@ export function PerformanceComparison({
       efficiencyText = `${fastest.name} demonstrated optimal efficiency in this run.`;
     }
   } else if (laneData.length >= 2 && playing) {
-    const currentFastest = [...laneData].sort((a, b) => a.timeMs - b.timeMs)[0];
-    const currentSlowest = [...laneData].sort((a, b) => b.timeMs - a.timeMs)[0];
+    const currentFastest = laneData.toSorted((a, b) => a.timeMs - b.timeMs)[0];
+    const currentSlowest = laneData.toSorted((a, b) => b.timeMs - a.timeMs)[0];
     if (currentFastest.timeMs > 0 && currentSlowest.timeMs > currentFastest.timeMs) {
       const ratio = (currentSlowest.timeMs / currentFastest.timeMs).toFixed(1);
       efficiencyText = `Running: ${currentFastest.name} is currently leading, processing ${ratio}x faster than ${currentSlowest.name}.`;

@@ -1,5 +1,20 @@
 :root {
   color-scheme: dark;
+  interpolate-size: allow-keywords;
+
+  --scrollbar-track: #07080e;
+  --scrollbar-thumb: #d96427;
+  --scrollbar-thumb-hover: #fc6d26;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   background: #07080e;
   color: #f8fafc;
@@ -46,6 +61,9 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
+  --scrollbar-track: #f4f6fb;
+  --scrollbar-thumb: #9a4a1a;
+  --scrollbar-thumb-hover: #c2410c;
   --color-bg-primary: #f4f6fb;
   --color-bg-panel: rgba(255, 255, 255, 0.92);
   --color-bg-panel-2: rgba(241, 245, 249, 0.95);
@@ -95,6 +113,10 @@
 }
 
 :root[data-accessibility='high-contrast'] {
+  color-scheme: dark;
+  --scrollbar-track: #000000;
+  --scrollbar-thumb: #ffff00;
+  --scrollbar-thumb-hover: #ffffff;
   --color-bg-primary: #000000;
   --color-bg-panel: #0d0d0d;
   --color-bg-panel-2: #1a1a1a;
@@ -134,21 +156,27 @@ button, a, input, select, .card, .panel, .btn, .interactive, .sidebar-link, .lan
   font-feature-settings: "tnum";
 }
 
-/* Custom Cyber Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: rgba(7, 8, 14, 0.8);
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(252, 109, 38, 0.35);
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(252, 109, 38, 0.65);
+/* Custom Cyber Scrollbar (standard scrollbar-color + WebKit fallback) */
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
 }
 
 body {
@@ -616,6 +644,21 @@ button, input, select {
   border-bottom: 1px solid var(--color-border-line) !important;
 }
 
+.brand-link-wrapper {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.brand-link-wrapper:focus-visible {
+  outline: 2px solid var(--color-accent-primary, #fc6d26);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
 .sidebar.collapsed .brand-link-wrapper {
   justify-content: center !important;
   width: 100%;
@@ -1017,6 +1060,19 @@ button, input, select {
   pointer-events: none;
   padding: 0;
   border-top: none;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  .sidebar-footer {
+    max-height: none;
+    block-size: auto;
+    transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), block-size 0.2s cubic-bezier(0.4, 0, 0.2, 1), padding 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .sidebar.collapsed .sidebar-footer {
+    max-height: none;
+    block-size: 0;
+  }
 }
 
 .footer-brand {
@@ -12042,6 +12098,49 @@ input[type="range"] {
   .big-o-svg-wrapper {
     padding: 4px;
   }
+}
+
+/* Native Top-Layer Modal Dialogs */
+dialog.native-modal-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  max-width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  width: 100%;
+  overflow: visible;
+  animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+dialog.native-modal-dialog.share-dialog-shell {
+  max-width: min(580px, calc(100vw - 24px));
+}
+
+dialog.native-modal-dialog.history-confirm-dialog-shell {
+  max-width: min(400px, calc(100vw - 24px));
+}
+
+dialog.native-modal-dialog.history-detail-dialog-shell {
+  max-width: min(720px, calc(100vw - 24px));
+}
+
+dialog.native-modal-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.native-modal-dialog::backdrop {
+  background: rgba(4, 6, 14, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme='light'] dialog.native-modal-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
 }
 
 /* ==========================================================================
