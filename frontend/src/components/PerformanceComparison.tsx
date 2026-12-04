@@ -403,7 +403,7 @@ export function PerformanceComparison({
         <div className="perf-metrics-section">
           <h4>Live Statistics</h4>
           <div className="live-bars-list">
-            {laneData.map((lane) => {
+            {laneData.map((lane, laneIdx) => {
               const opPercent = lane.opValue === 0 ? 0 : Math.max(3, (lane.opValue / maxOps) * 100);
               const timePercent = lane.timeMs === 0 ? 0 : Math.max(3, (lane.timeMs / maxTime) * 100);
 
@@ -413,7 +413,7 @@ export function PerformanceComparison({
                 const pathPercent = lane.pathLength === 0 ? 0 : Math.max(3, (lane.pathLength / maxPathLength) * 100);
                 
                 return (
-                  <div className="lane-perf-row" key={lane.name}>
+                  <div className="lane-perf-row" key={`${lane.name}-${laneIdx}`}>
                     <div className="lane-perf-meta">
                       <span className="lane-perf-name">{lane.name}</span>
                       <span className="lane-perf-time">
@@ -489,7 +489,7 @@ export function PerformanceComparison({
                   : (lane.done ? '#ef4444' : (isReady ? '#a855f7' : (playing ? '#fbbf24' : '#60a5fa')));
 
                 return (
-                  <div className="lane-perf-row" key={lane.name}>
+                  <div className="lane-perf-row" key={`${lane.name}-${laneIdx}`}>
                     <div className="lane-perf-meta">
                       <span className="lane-perf-name">{lane.name}</span>
                       <span className="lane-perf-time">
@@ -533,7 +533,7 @@ export function PerformanceComparison({
               }
 
               return (
-                <div className="lane-perf-row" key={lane.name}>
+                <div className="lane-perf-row" key={`${lane.name}-${laneIdx}`}>
                   <div className="lane-perf-meta">
                     <span className="lane-perf-name">{lane.name}</span>
                     <span className="lane-perf-time">
@@ -597,7 +597,7 @@ export function PerformanceComparison({
               return (
                 <div 
                   className={`ranking-item ${idx === 0 && lane.done ? 'gold-rank' : ''} ${lane.done ? 'completed-rank' : ''}`} 
-                  key={lane.name}
+                  key={`${lane.name}-${idx}`}
                 >
                   <div className="rank-badge">{idx + 1}</div>
                   <div className="rank-details">
@@ -619,7 +619,7 @@ export function PerformanceComparison({
             <div className="winner-highlight-card">
               <div className="winner-header">
                 <Trophy size={20} className="trophy-icon" />
-                <span>Winner Declared!</span>
+                <span>{laneData.length === 1 ? 'Solo Run Complete' : 'Winner Declared!'}</span>
               </div>
               <div className="winner-body">
                 <strong>{response.winner}</strong>
@@ -658,8 +658,8 @@ export function PerformanceComparison({
               </tr>
             </thead>
             <tbody>
-              {laneData.map((lane) => (
-                <tr key={lane.name}>
+              {laneData.map((lane, laneIdx) => (
+                <tr key={`${lane.name}-${laneIdx}`}>
                   <td><strong>{lane.name}</strong></td>
                   <td><code className="complexity-code best-code">{lane.complexityInfo?.best || 'O(1)'}</code></td>
                   <td><code className="complexity-code avg-code">{lane.complexityInfo?.average || '-'}</code></td>

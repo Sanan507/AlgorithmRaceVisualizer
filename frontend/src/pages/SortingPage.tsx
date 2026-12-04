@@ -6,6 +6,7 @@ import { LaneCard } from '../components/LaneCard';
 import { PerformanceComparison } from '../components/PerformanceComparison';
 import { VisualizationLegend } from '../components/VisualizationLegend';
 import { SelectField } from '../components/SelectField';
+import { ParallelLanesConfig } from '../components/ParallelLanesConfig';
 import { SortingCanvas } from '../components/SortingCanvas';
 import { ArenaCodeInspector } from '../components/ArenaCodeInspector';
 import { useAudio } from '../context/AudioContext';
@@ -26,6 +27,7 @@ import { parseCurrentShareableConfig } from '../utils/shareableBenchmark';
 import { workerSimulationService } from '../services/workerSimulationService';
 import { generateDataset } from '../utils/datasetGenerator';
 import { appendHistory } from '../utils/historyStorage';
+import { lanesMatchAlgorithms, parseUrlAlgorithms, resizeAlgorithmLanes } from '../utils/laneHelpers';
 
 /**
  * Shown whenever a run was produced by the in-browser worker rather than the
@@ -99,7 +101,11 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
   // measured, so the lanes can show a skeleton instead of convincing fake bars.
   const activeView: { response: RaceResponse; isPlaceholder: boolean } = useMemo(() => {
     if (isCustomMode && parsedCustomArray.length > 0) {
-      if (response?.dataset && response.dataset.join(',') === parsedCustomArray.join(',')) {
+      if (
+        response?.dataset &&
+        response.dataset.join(',') === parsedCustomArray.join(',') &&
+        lanesMatchAlgorithms(response, algorithms)
+      ) {
         return { response, isPlaceholder: false };
       }
       const previewLanes: RaceLaneResponse[] = algorithms.map((name) => ({
@@ -162,7 +168,7 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
 
     const effectiveSize = typeof size === 'number' ? size : (response?.dataset?.length || 30);
 
-    if (response && response.dataset?.length === effectiveSize && response.lanes && response.lanes.length === algorithms.length) {
+    if (response && response.dataset?.length === effectiveSize && lanesMatchAlgorithms(response, algorithms)) {
       return { response, isPlaceholder: false };
     }
 
@@ -542,11 +548,7 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
       let loadedCustomArrayStr = customArrayStr;
 
       if (urlAlgos && urlAlgos.length > 0) {
-        newAlgos = [
-           urlAlgos[0] || algorithms[0],
-           urlAlgos[1] || algorithms[1],
-           urlAlgos[2] || algorithms[2]
-        ];
+        newAlgos = parseUrlAlgorithms(urlAlgos, algorithms, catalog.sortingAlgorithms);
         setAlgorithms(newAlgos);
       }
       if (urlSize) {
@@ -652,6 +654,13 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
     const nextAlgos = algorithms.map((item, i) => (i === index ? nextAlgo : item));
     setAlgorithms(nextAlgos);
     // Discrete choice — no reason to make the user wait out a debounce.
+    debouncedFetch.cancel();
+    fetchSimulation(false, false, { algos: nextAlgos });
+  }
+
+  function handleLaneCountChange(nextCount: number) {
+    const nextAlgos = resizeAlgorithmLanes(algorithms, nextCount, catalog.sortingAlgorithms);
+    setAlgorithms(nextAlgos);
     debouncedFetch.cancel();
     fetchSimulation(false, false, { algos: nextAlgos });
   }
@@ -836,7 +845,11 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
         <div className="winner-banner">
           <div className="winner-trophy">🏆</div>
           <div className="winner-details">
-            <h3>{activeResponse.winner} Wins!</h3>
+            <h3>
+              {activeResponse.lanes.length === 1
+                ? `${activeResponse.winner} Completed!`
+                : `${activeResponse.winner} Wins!`}
+            </h3>
             <p>
               Completed sorting in <strong>{winnerLane?.stats.timeMs ?? 0} ms</strong> with{' '}
               <strong>{winnerLane?.stats.comparisons?.toLocaleString() ?? 0}</strong> comparisons and{' '}
@@ -887,99 +900,100 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
       )}
 
       {/* Dataset & Control Config Panel */}
-      <section className="panel config-panel">
-        {algorithms.map((value, index) => (
-          <SelectField
-            key={index}
-            label={`Lane ${index + 1}`}
-            value={value}
-            options={catalog.sortingAlgorithms}
-            onChange={(next) => handleAlgorithmChange(index, next)}
-          />
-        ))}
-
-        <SelectField
-          label="Dataset"
-          value={isCustomMode ? 'Custom' : datasetType}
-          options={predefinedOptions}
-          onChange={handleDatasetTypeChange}
+      <section className="panel config-panel arena-config-shell">
+        <ParallelLanesConfig
+          algorithms={algorithms}
+          availableAlgorithms={catalog.sortingAlgorithms}
+          onLaneCountChange={handleLaneCountChange}
+          onAlgorithmChange={handleAlgorithmChange}
         />
 
-        <div className="field">
-          <span>Dataset Mode</span>
-          <div className="dataset-mode-btn-row">
-            <button
-              type="button"
-              className={`btn-custom-toggle ${isCustomMode ? 'active' : ''}`}
-              onClick={handleToggleCustomMode}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              {isCustomMode ? <><Check size={14} /> Custom Mode</> : <><SlidersHorizontal size={14} /> Custom Array</>}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary math-suite-btn"
-              onClick={() => setIsModalOpen(true)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Zap size={14} className="text-amber-500" fill="currentColor" /> Math Suite
-            </button>
-          </div>
-        </div>
+        <div className="arena-config-divider" />
 
-        {isCustomMode ? (
-          <div className="field custom-values-field" style={{ gridColumn: '1 / -1' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '4px' }}>
-              <span>Custom Values (comma-separated or file upload)</span>
-              <span className="field-hint-text">Accepts .csv / .txt</span>
-            </div>
-            <div className="custom-array-input-row" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                className={`custom-input-inline ${hasInvalidTokens || isCustomEmpty ? 'input-error' : ''}`}
-                value={customArrayStr}
-                placeholder="e.g. 5, 3, 8, 1, 9, 2"
-                onChange={(e) => handleCustomArrayTextChange(e.target.value)}
-                style={{ flex: '1 1 180px', height: '40px', minWidth: '0' }}
-              />
-              <CsvUploader onUploadSuccess={(parsed) => handleCustomArrayTextChange(parsed.join(', '))} />
+        <div className="arena-dataset-grid">
+          <SelectField
+            label="Dataset"
+            value={isCustomMode ? 'Custom' : datasetType}
+            options={predefinedOptions}
+            onChange={handleDatasetTypeChange}
+          />
+
+          <div className="field">
+            <span>Dataset Mode</span>
+            <div className="dataset-mode-btn-row">
+              <button
+                type="button"
+                className={`btn-custom-toggle ${isCustomMode ? 'active' : ''}`}
+                onClick={handleToggleCustomMode}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                {isCustomMode ? <><Check size={14} /> Custom Mode</> : <><SlidersHorizontal size={14} /> Custom Array</>}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary math-suite-btn"
+                onClick={() => setIsModalOpen(true)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Zap size={14} className="text-amber-500" fill="currentColor" /> Math Suite
+              </button>
             </div>
           </div>
-        ) : (
-          <label className="field">
-            <span>Array Size</span>
-            <input
-              type="number"
-              min={1}
-              max={160}
-              value={size}
-              onChange={(event) => {
-                const raw = event.target.value;
-                if (raw === '') {
-                  setSize('');
-                  debouncedFetch.cancel();
-                  load.markReady();
-                  return;
-                }
-                const parsed = parseInt(raw, 10);
-                if (!Number.isNaN(parsed)) {
-                  handleSizeChange(parsed);
-                }
-              }}
-              onBlur={() => {
-                if (size === '' || size < 1) {
-                  const fallback = 30;
-                  setSize(fallback);
-                  handleSizeChange(fallback);
-                } else if (size > 160) {
-                  const clamped = 160;
-                  setSize(clamped);
-                  handleSizeChange(clamped);
-                }
-              }}
-            />
-          </label>
-        )}
+
+          {isCustomMode ? (
+            <div className="field custom-values-field" style={{ gridColumn: '1 / -1' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '4px' }}>
+                <span>Custom Values (comma-separated or file upload)</span>
+                <span className="field-hint-text">Accepts .csv / .txt</span>
+              </div>
+              <div className="custom-array-input-row" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  className={`custom-input-inline ${hasInvalidTokens || isCustomEmpty ? 'input-error' : ''}`}
+                  value={customArrayStr}
+                  placeholder="e.g. 5, 3, 8, 1, 9, 2"
+                  onChange={(e) => handleCustomArrayTextChange(e.target.value)}
+                  style={{ flex: '1 1 180px', height: '40px', minWidth: '0' }}
+                />
+                <CsvUploader onUploadSuccess={(parsed) => handleCustomArrayTextChange(parsed.join(', '))} />
+              </div>
+            </div>
+          ) : (
+            <label className="field">
+              <span>Array Size</span>
+              <input
+                type="number"
+                min={1}
+                max={160}
+                value={size}
+                onChange={(event) => {
+                  const raw = event.target.value;
+                  if (raw === '') {
+                    setSize('');
+                    debouncedFetch.cancel();
+                    load.markReady();
+                    return;
+                  }
+                  const parsed = parseInt(raw, 10);
+                  if (!Number.isNaN(parsed)) {
+                    handleSizeChange(parsed);
+                  }
+                }}
+                onBlur={() => {
+                  if (size === '' || size < 1) {
+                    const fallback = 30;
+                    setSize(fallback);
+                    handleSizeChange(fallback);
+                  } else if (size > 160) {
+                    const clamped = 160;
+                    setSize(clamped);
+                    handleSizeChange(clamped);
+                  }
+                }}
+              />
+            </label>
+          )}
+        </div>
       </section>
 
       <Controls
@@ -999,7 +1013,7 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
         onSpeedChange={setSpeed}
       />
 
-      <section className="lane-grid">
+      <section className="lane-grid" data-lane-count={activeResponse?.lanes.length ?? algorithms.length}>
         <ArenaLoadingOverlay visible={load.showOverlay} state={load.state} />
         {activeResponse?.lanes.map((lane, index) => {
           const frame = activeFrames?.[index] ?? lane.frames[0];
@@ -1011,7 +1025,7 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
           else laneState = 'ready';
           return (
             <LaneCard
-              key={lane.name}
+              key={`${lane.name}-${index}`}
               lane={lane}
               frame={frame}
               laneState={laneState}

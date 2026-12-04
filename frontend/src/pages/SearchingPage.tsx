@@ -7,6 +7,7 @@ import { PerformanceComparison } from '../components/PerformanceComparison';
 import { VisualizationLegend } from '../components/VisualizationLegend';
 import { SearchCanvas } from '../components/SearchCanvas';
 import { SelectField } from '../components/SelectField';
+import { ParallelLanesConfig } from '../components/ParallelLanesConfig';
 import { ArenaCodeInspector } from '../components/ArenaCodeInspector';
 import { useAudio } from '../context/AudioContext';
 import { usePlayback } from '../hooks/usePlayback';
@@ -26,6 +27,7 @@ import { parseCurrentShareableConfig } from '../utils/shareableBenchmark';
 import { workerSimulationService } from '../services/workerSimulationService';
 import { generateDataset } from '../utils/datasetGenerator';
 import { appendHistory } from '../utils/historyStorage';
+import { lanesMatchAlgorithms, parseUrlAlgorithms, resizeAlgorithmLanes } from '../utils/laneHelpers';
 
 /**
  * Shown whenever a run was produced by the in-browser worker rather than the
@@ -103,7 +105,11 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
     const effectiveTarget = typeof target === 'number' ? target : 20;
 
     if (isCustomMode && parsedCustomArray.length > 0) {
-      if (response?.dataset && response.dataset.join(',') === parsedCustomArray.join(',')) {
+      if (
+        response?.dataset &&
+        response.dataset.join(',') === parsedCustomArray.join(',') &&
+        lanesMatchAlgorithms(response, algorithms)
+      ) {
         return { response, isPlaceholder: false };
       }
       const previewLanes: RaceLaneResponse[] = algorithms.map((name) => {
@@ -168,7 +174,9 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
       };
     }
 
-    if (response && response.dataset?.length === effectiveSize) return { response, isPlaceholder: false };
+    if (response && response.dataset?.length === effectiveSize && lanesMatchAlgorithms(response, algorithms)) {
+      return { response, isPlaceholder: false };
+    }
 
     const baseArr = dataset ?? generateDataset(effectiveSize, datasetType);
     const fallbackLanes: RaceLaneResponse[] = algorithms.map((name) => {
@@ -451,11 +459,7 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
         let loadedArray: number[] | undefined;
 
         if (urlAlgos && urlAlgos.length > 0) {
-          newAlgos = [
-             urlAlgos[0] || algorithms[0],
-             urlAlgos[1] || algorithms[1],
-             urlAlgos[2] || algorithms[2]
-          ];
+          newAlgos = parseUrlAlgorithms(urlAlgos, algorithms, catalog.searchingAlgorithms);
           setAlgorithms(newAlgos);
         }
         if (urlSize) {
@@ -636,6 +640,13 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
     fetchSimulation(false, false, target, nextAlgos, size, dataset ?? undefined);
   }
 
+  function handleLaneCountChange(nextCount: number) {
+    const nextAlgos = resizeAlgorithmLanes(algorithms, nextCount, catalog.searchingAlgorithms);
+    setAlgorithms(nextAlgos);
+    debouncedFetch.cancel();
+    fetchSimulation(false, false, target, nextAlgos, size, dataset ?? undefined);
+  }
+
   const activeFrames = useMemo(
     () =>
       activeResponse?.lanes.map((lane) => {
@@ -750,7 +761,11 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
         <div className="winner-banner">
           <div className="winner-trophy">🏆</div>
           <div className="winner-details">
-            <h3>{activeResponse.winner} Wins!</h3>
+            <h3>
+              {activeResponse.lanes.length === 1
+                ? `${activeResponse.winner} Completed!`
+                : `${activeResponse.winner} Wins!`}
+            </h3>
             <p>
               Completed search in <strong>{winnerLane?.stats.timeMs ?? 0} ms</strong> performing{' '}
               <strong>{winnerLane?.stats.comparisons?.toLocaleString() ?? 0}</strong> comparisons.{' '}
@@ -807,127 +822,128 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
       )}
 
       {/* Main Algorithm & Control Config Panel */}
-      <section className="panel config-panel">
-        {algorithms.map((value, index) => (
-          <SelectField
-            key={index}
-            label={`Lane ${index + 1}`}
-            value={value}
-            options={catalog.searchingAlgorithms}
-            onChange={(next) => handleAlgorithmChange(index, next)}
-          />
-        ))}
-
-        <SelectField
-          label="Dataset"
-          value={isCustomMode ? 'Custom' : datasetType}
-          options={availableDatasetTypes}
-          onChange={handleDatasetTypeChange}
+      <section className="panel config-panel arena-config-shell">
+        <ParallelLanesConfig
+          algorithms={algorithms}
+          availableAlgorithms={catalog.searchingAlgorithms}
+          onLaneCountChange={handleLaneCountChange}
+          onAlgorithmChange={handleAlgorithmChange}
         />
 
-        <div className="field">
-          <span>Dataset Mode</span>
-          <div className="dataset-mode-btn-row">
-            <button
-              type="button"
-              className={`btn-custom-toggle ${isCustomMode ? 'active' : ''}`}
-              onClick={handleToggleCustomMode}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              {isCustomMode ? <><Check size={14} /> Custom Mode</> : <><SlidersHorizontal size={14} /> Custom Array</>}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary math-suite-btn"
-              onClick={() => setIsModalOpen(true)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Zap size={14} className="text-amber-500" fill="currentColor" /> Math Suite
-            </button>
-          </div>
-        </div>
+        <div className="arena-config-divider" />
 
-        {isCustomMode ? (
-          <div className="field custom-values-field" style={{ gridColumn: 'span 2' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '4px' }}>
-              <span>Custom Values (comma-separated or file upload)</span>
-              <span className="field-hint-text">Accepts .csv / .txt</span>
-            </div>
-            <div className="custom-array-input-row" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                className={`custom-input-inline ${hasInvalidTokens || isCustomEmpty ? 'input-error' : ''}`}
-                value={customArrayStr}
-                placeholder="e.g. 10, 5, 20, 15, 30"
-                onChange={(e) => handleCustomArrayTextChange(e.target.value)}
-                style={{ flex: '1 1 180px', height: '40px', minWidth: '0' }}
-              />
-              <CsvUploader onUploadSuccess={(parsed) => handleCustomArrayTextChange(parsed.join(', '))} />
+        <div className="arena-dataset-grid">
+          <SelectField
+            label="Dataset"
+            value={isCustomMode ? 'Custom' : datasetType}
+            options={availableDatasetTypes}
+            onChange={handleDatasetTypeChange}
+          />
+
+          <div className="field">
+            <span>Dataset Mode</span>
+            <div className="dataset-mode-btn-row">
+              <button
+                type="button"
+                className={`btn-custom-toggle ${isCustomMode ? 'active' : ''}`}
+                onClick={handleToggleCustomMode}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                {isCustomMode ? <><Check size={14} /> Custom Mode</> : <><SlidersHorizontal size={14} /> Custom Array</>}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary math-suite-btn"
+                onClick={() => setIsModalOpen(true)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Zap size={14} className="text-amber-500" fill="currentColor" /> Math Suite
+              </button>
             </div>
           </div>
-        ) : (
+
+          {isCustomMode ? (
+            <div className="field custom-values-field" style={{ gridColumn: 'span 2' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '4px' }}>
+                <span>Custom Values (comma-separated or file upload)</span>
+                <span className="field-hint-text">Accepts .csv / .txt</span>
+              </div>
+              <div className="custom-array-input-row" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  className={`custom-input-inline ${hasInvalidTokens || isCustomEmpty ? 'input-error' : ''}`}
+                  value={customArrayStr}
+                  placeholder="e.g. 10, 5, 20, 15, 30"
+                  onChange={(e) => handleCustomArrayTextChange(e.target.value)}
+                  style={{ flex: '1 1 180px', height: '40px', minWidth: '0' }}
+                />
+                <CsvUploader onUploadSuccess={(parsed) => handleCustomArrayTextChange(parsed.join(', '))} />
+              </div>
+            </div>
+          ) : (
+            <label className="field">
+              <span>Array Size</span>
+              <input
+                type="number"
+                min={5}
+                max={160}
+                value={size}
+                onChange={(event) => {
+                  const raw = event.target.value;
+                  if (raw === '') {
+                    setSize('');
+                    debouncedFetch.cancel();
+                    load.markReady();
+                    return;
+                  }
+                  const parsed = parseInt(raw, 10);
+                  if (!Number.isNaN(parsed)) {
+                    handleSizeChange(parsed);
+                  }
+                }}
+                onBlur={() => {
+                  if (size === '' || size < 5) {
+                    const fallback = 42;
+                    setSize(fallback);
+                    handleSizeChange(fallback);
+                  } else if (size > 160) {
+                    const clamped = 160;
+                    setSize(clamped);
+                    handleSizeChange(clamped);
+                  }
+                }}
+              />
+            </label>
+          )}
+
           <label className="field">
-            <span>Array Size</span>
+            <span>Search Target</span>
             <input
               type="number"
-              min={5}
-              max={160}
-              value={size}
+              className={isTargetInvalid ? 'input-error' : ''}
+              value={target}
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === '') {
-                  setSize('');
+                  setTarget('');
                   debouncedFetch.cancel();
-                  load.markReady();
                   return;
                 }
                 const parsed = parseInt(raw, 10);
                 if (!Number.isNaN(parsed)) {
-                  handleSizeChange(parsed);
+                  handleTargetChange(parsed);
                 }
               }}
               onBlur={() => {
-                if (size === '' || size < 5) {
-                  const fallback = 42;
-                  setSize(fallback);
-                  handleSizeChange(fallback);
-                } else if (size > 160) {
-                  const clamped = 160;
-                  setSize(clamped);
-                  handleSizeChange(clamped);
+                if (target === '' || Number.isNaN(target)) {
+                  const fallback = dataset && dataset.length > 0 ? dataset[0] : 20;
+                  setTarget(fallback);
+                  handleTargetChange(fallback);
                 }
               }}
             />
           </label>
-        )}
-
-        <label className="field">
-          <span>Search Target</span>
-          <input
-            type="number"
-            className={isTargetInvalid ? 'input-error' : ''}
-            value={target}
-            onChange={(event) => {
-              const raw = event.target.value;
-              if (raw === '') {
-                setTarget('');
-                debouncedFetch.cancel();
-                return;
-              }
-              const parsed = parseInt(raw, 10);
-              if (!Number.isNaN(parsed)) {
-                handleTargetChange(parsed);
-              }
-            }}
-            onBlur={() => {
-              if (target === '' || Number.isNaN(target)) {
-                const fallback = dataset && dataset.length > 0 ? dataset[0] : 20;
-                setTarget(fallback);
-                handleTargetChange(fallback);
-              }
-            }}
-          />
-        </label>
+        </div>
       </section>
 
       <Controls
@@ -946,7 +962,7 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
         onSpeedChange={setSpeed}
       />
 
-      <section className="lane-grid">
+      <section className="lane-grid" data-lane-count={activeResponse.lanes.length}>
         <ArenaLoadingOverlay visible={load.showOverlay} state={load.state} />
         {activeResponse.lanes.map((lane, index) => {
           const frame = activeFrames?.[index] ?? lane.frames[0];
@@ -958,7 +974,7 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
           else laneState = 'ready';
           return (
             <LaneCard
-              key={lane.name}
+              key={`${lane.name}-${index}`}
               lane={lane}
               frame={frame}
               laneState={laneState}

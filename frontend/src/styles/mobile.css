@@ -581,6 +581,20 @@
     gap: 10px !important;
   }
 
+  .arena-dataset-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  .parallel-lanes-header {
+    gap: 8px;
+  }
+
+  .lane-count-control {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .custom-values-field {
     grid-column: 1 / -1 !important;
     width: 100% !important;

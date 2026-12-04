@@ -991,6 +991,7 @@ export function HistoryPage({ catalog }: { catalog: CatalogResponse }) {
                   <div><strong>Date:</strong> {new Date(selectedEntryModal.date).toLocaleString()}</div>
                   <div><strong>Dataset Type:</strong> {selectedEntryModal.datasetType || 'Standard'}</div>
                   <div><strong>Dataset Size:</strong> {selectedEntryModal.datasetSize || '18x28 Grid'}</div>
+                  <div><strong>Parallel Lanes:</strong> {selectedEntryModal.lanes.length}</div>
                   {selectedEntryModal.targetValue !== undefined && <div><strong>Search Target:</strong> {selectedEntryModal.targetValue}</div>}
                   {selectedEntryModal.pathCost !== undefined && <div><strong>Path Cost:</strong> {selectedEntryModal.pathCost}</div>}
                 </div>
@@ -999,7 +1000,7 @@ export function HistoryPage({ catalog }: { catalog: CatalogResponse }) {
               <h4>Ranked Standings Podium</h4>
               <div className="history-podium-grid">
                 {selectedEntryModal.lanes.map((lane, idx) => (
-                  <div key={lane.name} className={`history-podium-card ${idx === 0 ? 'rank-1' : ''}`}>
+                  <div key={`${lane.name}-${idx}`} className={`history-podium-card ${idx === 0 ? 'rank-1' : ''}`}>
                     <div className="history-podium-badge">
                       {idx === 0 ? <Trophy size={14} style={{ color: '#f59e0b', display: 'inline', verticalAlign: 'middle' }} /> : `#${idx + 1}`}
                     </div>
@@ -1021,7 +1022,7 @@ export function HistoryPage({ catalog }: { catalog: CatalogResponse }) {
                   return selectedEntryModal.lanes.map((lane, idx) => {
                     const widthPct = Math.max(8, Math.min(100, (lane.timeMs / maxTime) * 100));
                     return (
-                      <div className="history-bar-row" key={lane.name}>
+                      <div className="history-bar-row" key={`${lane.name}-${idx}`}>
                         <div className="history-bar-label">{lane.name}</div>
                         <div className="history-bar-track">
                           <div

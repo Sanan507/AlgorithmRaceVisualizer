@@ -63,9 +63,12 @@ export function exportComparisonSnapshot(options: SnapshotExportOptions) {
   const cardHeight = cardHeaderHeight + cardCanvasHeight + cardStatsGridHeight;
 
   const leftSectionHeight = (laneRows * cardHeight) + ((laneRows - 1) * cardGap);
+  const leaderboardH = Math.max(110, 56 + laneData.length * 48);
+  const minWinnerPanelH = 230;
+  const contentSectionHeight = Math.max(leftSectionHeight, leaderboardH + 18 + minWinnerPanelH);
   const footerHeight = 40;
 
-  const totalHeight = padding + headerHeight + leftSectionHeight + footerHeight + padding;
+  const totalHeight = padding + headerHeight + contentSectionHeight + footerHeight + padding;
 
   // Create offscreen canvas with 2x scale for Retina sharpness
   const scale = 2;
@@ -397,8 +400,29 @@ export function exportComparisonSnapshot(options: SnapshotExportOptions) {
   const rightColX = baseWidth - padding - rightColWidth;
   let rightY = currentY;
 
+  // Helper for wrapping long text inside the right-hand summary card
+  function drawWrappedText(text: string, x: number, startY: number, maxWidth: number, lineHeight: number): number {
+    const words = text.split(' ');
+    let line = '';
+    let y = startY;
+    words.forEach((word) => {
+      const testLine = line + word + ' ';
+      if (ctx!.measureText(testLine).width > maxWidth && line.length > 0) {
+        ctx!.fillText(line.trimEnd(), x, y);
+        line = word + ' ';
+        y += lineHeight;
+      } else {
+        line = testLine;
+      }
+    });
+    if (line.trim().length > 0) {
+      ctx!.fillText(line.trimEnd(), x, y);
+      y += lineHeight;
+    }
+    return y;
+  }
+
   // 5A. LEADERBOARD RANKING Panel
-  const leaderboardH = 250;
   drawPill(rightColX, rightY, rightColWidth, leaderboardH, 14, 'rgba(15, 23, 42, 0.85)', 'rgba(255, 255, 255, 0.1)');
 
   ctx.fillStyle = '#94a3b8';
@@ -460,7 +484,7 @@ export function exportComparisonSnapshot(options: SnapshotExportOptions) {
   rightY += leaderboardH + 18;
 
   // 5B. WINNER DECLARED! Panel (With Insights & Algorithm Explanation!)
-  const winnerH = leftSectionHeight - leaderboardH - 18;
+  const winnerH = contentSectionHeight - leaderboardH - 18;
   if (isCompleted && winner) {
     ctx.save();
     ctx.shadowColor = 'rgba(16, 185, 129, 0.35)';
@@ -470,44 +494,27 @@ export function exportComparisonSnapshot(options: SnapshotExportOptions) {
 
     ctx.fillStyle = '#10b981';
     ctx.font = 'bold 13px system-ui, -apple-system, sans-serif';
-    ctx.fillText('🏆 WINNER DECLARED!', rightColX + 18, rightY + 30);
+    ctx.fillText(laneData.length === 1 ? '✅ BENCHMARK COMPLETE' : '🏆 WINNER DECLARED!', rightColX + 18, rightY + 30);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
     ctx.fillText(winner, rightColX + 18, rightY + 58);
 
     let textY = rightY + 82;
+    const maxTextW = rightColWidth - 36;
 
-    // Short ratio text
+    // Wrapped efficiency ratio text
     if (efficiencyText) {
       ctx.fillStyle = '#f8fafc';
       ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-      ctx.fillText(efficiencyText, rightColX + 18, textY);
-      textY += 24;
+      textY = drawWrappedText(efficiencyText, rightColX + 18, textY, maxTextW, 18) + 6;
     }
 
     // Full Algorithm Explanation / Insights Paragraph
     if (winnerExplanation) {
       ctx.fillStyle = '#94a3b8';
       ctx.font = '400 12px system-ui, -apple-system, sans-serif';
-      
-      const words = winnerExplanation.split(' ');
-      let line = '';
-      const maxTextW = rightColWidth - 36;
-
-      words.forEach(word => {
-        const testLine = line + word + ' ';
-        if (ctx.measureText(testLine).width > maxTextW) {
-          ctx.fillText(line, rightColX + 18, textY);
-          line = word + ' ';
-          textY += 18;
-        } else {
-          line = testLine;
-        }
-      });
-      if (line) {
-        ctx.fillText(line, rightColX + 18, textY);
-      }
+      drawWrappedText(winnerExplanation, rightColX + 18, textY, maxTextW, 18);
     }
   } else {
     // READY / IN PROGRESS STATUS BOX
@@ -527,7 +534,7 @@ export function exportComparisonSnapshot(options: SnapshotExportOptions) {
     ctx.fillText('Click Start in AlgoRace to execute live benchmark.', rightColX + 18, rightY + 82);
   }
 
-  currentY += leftSectionHeight + 20;
+  currentY += contentSectionHeight + 20;
 
   // 6. Footer Branding
   ctx.fillStyle = '#64748b';

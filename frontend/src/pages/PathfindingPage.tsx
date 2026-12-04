@@ -5,6 +5,7 @@ import { AlgorithmComparisonCenter } from '../components/AlgorithmComparisonCent
 import { LaneCard } from '../components/LaneCard';
 import { PathCanvas } from '../components/PathCanvas';
 import { SelectField } from '../components/SelectField';
+import { ParallelLanesConfig } from '../components/ParallelLanesConfig';
 import { ArenaCodeInspector } from '../components/ArenaCodeInspector';
 import { PerformanceComparison } from '../components/PerformanceComparison';
 import { VisualizationLegend } from '../components/VisualizationLegend';
@@ -21,6 +22,7 @@ import { getUrlParams } from '../utils/urlParams';
 import { generateClientMaze } from '../utils/clientMazeGenerator';
 import { appendHistory } from '../utils/historyStorage';
 import { simulateClientPathfinding } from '../utils/clientPathfindingSimulator';
+import { lanesMatchAlgorithms, parseUrlAlgorithms, resizeAlgorithmLanes } from '../utils/laneHelpers';
 
 const defaultMazeTypes = [
   'Recursive Backtracker',
@@ -85,7 +87,9 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
   }, [catalog]);
 
   const activeView: { response: RaceResponse; isPlaceholder: boolean } = useMemo(() => {
-    if (response && !hasUnsimulatedEdits) return { response, isPlaceholder: false };
+    if (response && !hasUnsimulatedEdits && lanesMatchAlgorithms(response, algorithms)) {
+      return { response, isPlaceholder: false };
+    }
 
     const useWalls = walls ?? currentWallsRef.current ?? Array.from({ length: 18 }, () => Array(28).fill(false));
     const useWeights = weights ?? currentWeightsRef.current ?? Array.from({ length: 18 }, () => Array(28).fill(1));
@@ -342,12 +346,7 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
         let parsedWeightsGrid: number[][] | undefined = undefined;
 
         if (urlAlgos) {
-          newAlgos = [
-            urlAlgos[0] || algorithms[0],
-            urlAlgos[1] || algorithms[1],
-            urlAlgos[2] || algorithms[2],
-            urlAlgos[3] || algorithms[3],
-          ].filter(Boolean);
+          newAlgos = parseUrlAlgorithms(urlAlgos, algorithms, catalog.pathfindingAlgorithms);
           setAlgorithms(newAlgos);
         }
         if (urlMaze) {
@@ -467,6 +466,13 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
     const nextAlgos = algorithms.map((item, i) => (i === index ? nextAlgo : item));
     setAlgorithms(nextAlgos);
     // Discrete choice — no reason to make the user wait out a debounce.
+    debouncedFetch.cancel();
+    fetchSimulation(false, false, { algos: nextAlgos });
+  }
+
+  function handleLaneCountChange(nextCount: number) {
+    const nextAlgos = resizeAlgorithmLanes(algorithms, nextCount, catalog.pathfindingAlgorithms);
+    setAlgorithms(nextAlgos);
     debouncedFetch.cancel();
     fetchSimulation(false, false, { algos: nextAlgos });
   }
@@ -698,7 +704,11 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
         <div className="winner-banner">
           <div className="winner-trophy">🏆</div>
           <div className="winner-details">
-            <h3>{response.winner} Wins!</h3>
+            <h3>
+              {response.lanes.length === 1
+                ? `${response.winner} Completed!`
+                : `${response.winner} Wins!`}
+            </h3>
             <p>
               Found shortest path in <strong>{winnerLane?.stats.timeMs ?? 0} ms</strong> taking{' '}
               <strong>{winnerLane?.stats.steps?.toLocaleString() ?? 0}</strong> steps
@@ -709,25 +719,15 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
       )}
 
       <section className="panel config-panel pathfinding-config">
-        {/* 1. Algorithm Selection Grid (4 Columns) */}
-        <div>
-          <div style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--muted)', marginBottom: '10px' }}>
-            Lane Algorithm Assignments
-          </div>
-          <div className="lane-select-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px' }}>
-            {algorithms.map((value, index) => (
-              <SelectField
-                key={index}
-                label={`Lane ${index + 1} Algorithm`}
-                value={value}
-                options={catalog.pathfindingAlgorithms}
-                onChange={(val) => handleAlgorithmChange(index, val)}
-              />
-            ))}
-          </div>
-        </div>
+        {/* 1. Parallel Lanes & Algorithm Selection */}
+        <ParallelLanesConfig
+          algorithms={algorithms}
+          availableAlgorithms={catalog.pathfindingAlgorithms}
+          onLaneCountChange={handleLaneCountChange}
+          onAlgorithmChange={handleAlgorithmChange}
+        />
 
-        <div style={{ height: '1px', background: 'var(--line)', opacity: 0.5 }} />
+        <div className="arena-config-divider" />
 
         {/* 2. Maze Generator & Canvas Tools Grid */}
         <div className="control-suite-grid">
@@ -852,7 +852,7 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
         onSpeedChange={setSpeed}
       />
 
-      <section className="lane-grid">
+      <section className="lane-grid" data-lane-count={activeResponse.lanes.length}>
         <ArenaLoadingOverlay visible={load.showOverlay} state={load.state} />
         {activeResponse.lanes.map((lane, index) => {
           const frame = activeFrames?.[index] ?? lane.frames[0];
@@ -864,7 +864,7 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
           else laneState = 'ready';
           return (
             <LaneCard
-              key={lane.name}
+              key={`${lane.name}-${index}`}
               lane={lane}
               frame={frame}
               laneState={laneState}

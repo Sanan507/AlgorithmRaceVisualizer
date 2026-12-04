@@ -96,14 +96,17 @@ export const ArenaCodeInspector: React.FC<ArenaCodeInspectorProps> = ({
   const [isResizingCol, setIsResizingCol] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // Sync selected algorithm from props
+  // Sync selected algorithm & compare mode from props
   useEffect(() => {
+    if (lanes.length < 2 && isCompareMode) {
+      setIsCompareMode(false);
+    }
     if (initialAlgorithm && lanes.some((l) => l.name === initialAlgorithm)) {
       setSelectedAlgo(initialAlgorithm);
-    } else if (!selectedAlgo && lanes.length > 0) {
+    } else if (lanes.length > 0 && (!selectedAlgo || !lanes.some((l) => l.name === selectedAlgo))) {
       setSelectedAlgo(lanes[0].name);
     }
-  }, [initialAlgorithm, lanes, selectedAlgo]);
+  }, [initialAlgorithm, lanes, selectedAlgo, isCompareMode]);
 
   // Sync column widths on lane count change or mount
   useEffect(() => {
@@ -290,11 +293,11 @@ export const ArenaCodeInspector: React.FC<ArenaCodeInspectorProps> = ({
 
           {/* Algorithm Tabs */}
           <nav className="inspector-algo-tabs" aria-label="Algorithms to inspect">
-            {lanes.map((lane) => {
+            {lanes.map((lane, laneIdx) => {
               const isSelected = !isCompareMode && selectedAlgo === lane.name;
               return (
                 <button
-                  key={lane.name}
+                  key={`${lane.name}-${laneIdx}`}
                   type="button"
                   className={`inspector-algo-tab ${isSelected ? 'inspector-algo-tab--active' : ''}`}
                   onClick={() => handleSelectAlgo(lane.name)}

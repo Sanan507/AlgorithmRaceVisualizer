@@ -539,9 +539,10 @@ export function StepExplanationCard({
   onOpenCodeInspector,
 }: StepExplanationCardProps) {
   const [selectedLane, setSelectedLane] = useState(0);
+  const safeSelectedLane = lanes.length > 0 ? Math.min(selectedLane, lanes.length - 1) : 0;
 
-  const activeLaneObj = lanes[selectedLane] ?? (algorithmName ? { name: algorithmName } : null);
-  const activeFrameObj = activeFrames[selectedLane] ?? frame ?? null;
+  const activeLaneObj = lanes[safeSelectedLane] ?? (algorithmName ? { name: algorithmName } : null);
+  const activeFrameObj = activeFrames[safeSelectedLane] ?? frame ?? null;
 
   if (!activeFrameObj && !activeLaneObj) return null;
 
@@ -605,7 +606,7 @@ export function StepExplanationCard({
                 <motion.button
                   key={lane.name + index}
                   type="button"
-                  className={`step-inspector-lane-btn ${selectedLane === index ? 'active' : ''}`}
+                  className={`step-inspector-lane-btn ${safeSelectedLane === index ? 'active' : ''}`}
                   onClick={() => setSelectedLane(index)}
                   whileHover={{ scale: 1.04 }}
                   whileTap={{ scale: 0.96 }}
