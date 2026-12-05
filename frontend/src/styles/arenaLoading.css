@@ -21,12 +21,11 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  border-radius: 12px;
-  /* Plain rgba first as a fallback for engines without color-mix(). */
-  background: rgba(11, 11, 30, 0.62);
-  background: color-mix(in srgb, var(--color-bg-primary) 62%, transparent);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  border-radius: 10px;
+  background: rgba(12, 13, 16, 0.72);
+  background: color-mix(in srgb, var(--color-bg-primary) 72%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   animation: arena-overlay-in 160ms ease-out;
 }
 
@@ -43,9 +42,9 @@
   min-width: 260px;
   max-width: 380px;
   padding: 28px 32px;
-  border-radius: 16px;
+  border-radius: 10px;
   background: var(--color-bg-panel);
-  border: 1px solid var(--color-border-glow);
+  border: 1px solid var(--color-border-line);
   box-shadow: var(--shadow-card);
   text-align: center;
 }
@@ -78,7 +77,7 @@
 .arena-loading-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-accent-primary), var(--color-neon-blue));
+  background: var(--color-accent-primary);
   transition: width 0.3s ease;
 }
 
@@ -98,7 +97,7 @@
   font-family: var(--font-mono);
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--color-neon-blue);
+  color: var(--color-accent-primary);
 }
 
 /* ── Header status pill ────────────────────────────────────────────────────
@@ -108,14 +107,14 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  background: rgba(99, 102, 241, 0.15);
-  border: 1px solid rgba(99, 102, 241, 0.35);
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--color-bg-panel);
+  border: 1px solid var(--color-border-line);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #a5b4fc;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 
@@ -143,9 +142,9 @@
   flex: 1 1 0;
   min-width: 4px;
   max-width: 26px;
-  border-radius: 3px 3px 0 0;
-  background: linear-gradient(180deg, var(--color-accent-primary), var(--color-neon-blue));
-  opacity: 0.3;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-accent-primary);
+  opacity: 0.28;
   animation: arena-skeleton-pulse 1.5s ease-in-out infinite;
 }
 
@@ -201,10 +200,9 @@
 }
 
 .status-badge--loading {
-  background: rgba(99, 102, 241, 0.15);
-  color: #a5b4fc;
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  animation: badge-pulse 1.8s ease-in-out infinite;
+  background: var(--color-bg-panel-2);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-line);
 }
 
 /* ── Informational notice banner ──────────────────────────────────────────
@@ -255,38 +253,38 @@
 
 /* ── Light theme ──────────────────────────────────────────────────────────── */
 :root[data-theme='light'] .arena-loading-overlay {
-  background: rgba(250, 248, 255, 0.68);
-  background: color-mix(in srgb, var(--color-bg-primary) 68%, transparent);
+  background: rgba(246, 245, 241, 0.76);
+  background: color-mix(in srgb, var(--color-bg-primary) 76%, transparent);
 }
 
 :root[data-theme='light'] .arena-loading-card {
   background: #ffffff !important;
-  border-color: rgba(14, 165, 233, 0.25) !important;
-  box-shadow: 0 24px 64px rgba(14, 165, 233, 0.15) !important;
+  border-color: #e2e0d8 !important;
+  box-shadow: 0 2px 8px rgba(20, 21, 24, 0.06) !important;
 }
 
 :root[data-theme='light'] .arena-loading-progress {
-  background: rgba(14, 165, 233, 0.12);
+  background: #e2e0d8;
 }
 
 :root[data-theme='light'] .arena-loading-percent {
-  color: #0284c7;
+  color: var(--color-accent-primary);
 }
 
 :root[data-theme='light'] .arena-status-pill {
-  background: rgba(14, 165, 233, 0.1) !important;
-  border-color: rgba(14, 165, 233, 0.3) !important;
-  color: #0284c7 !important;
+  background: #ffffff !important;
+  border-color: #e2e0d8 !important;
+  color: #5b6069 !important;
 }
 
 :root[data-theme='light'] .status-badge--loading {
-  background: rgba(14, 165, 233, 0.1);
-  border-color: rgba(14, 165, 233, 0.3);
-  color: #0284c7;
+  background: #efeee9;
+  border-color: #e2e0d8;
+  color: #5b6069;
 }
 
 :root[data-theme='light'] .lane-skeleton {
-  background: rgba(14, 165, 233, 0.04);
+  background: rgba(20, 21, 24, 0.03);
 }
 
 :root[data-theme='light'] .lane-skeleton::after {

@@ -725,7 +725,7 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
             <h1>Search Arena</h1>
             {typeof size === 'number' && size >= 1000 && (
               <span className="worker-pill-badge" title="Simulations for N >= 1,000 are computed in a background Web Worker">
-                <Cpu size={13} className="text-cyan-400" />
+                <Cpu size={13} />
                 <span>Web Worker Isolated</span>
               </span>
             )}
@@ -743,10 +743,10 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
             </div>
           )}
           {activeResponse?.target !== undefined && activeResponse?.target !== null && (
-            <div className="winner-pill target-pill" style={{ margin: 0 }}>Target: {activeResponse.target}</div>
+            <span className="arena-target-readout tabular-nums">Target: <strong>{activeResponse.target}</strong></span>
           )}
           <button className="btn btn-secondary" onClick={handleShareRun} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Share2 size={16} className="text-cyan-400" /> Share Benchmark
+            <Share2 size={15} /> Share Benchmark
           </button>
         </div>
       </header>
@@ -847,7 +847,6 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
                 type="button"
                 className={`btn-custom-toggle ${isCustomMode ? 'active' : ''}`}
                 onClick={handleToggleCustomMode}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
                 {isCustomMode ? <><Check size={14} /> Custom Mode</> : <><SlidersHorizontal size={14} /> Custom Array</>}
               </button>
@@ -855,32 +854,13 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
                 type="button"
                 className="btn btn-secondary math-suite-btn"
                 onClick={() => setIsModalOpen(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                <Zap size={14} className="text-amber-500" fill="currentColor" /> Math Suite
+                <Zap size={14} /> Math Suite
               </button>
             </div>
           </div>
 
-          {isCustomMode ? (
-            <div className="field custom-values-field" style={{ gridColumn: 'span 2' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '4px' }}>
-                <span>Custom Values (comma-separated or file upload)</span>
-                <span className="field-hint-text">Accepts .csv / .txt</span>
-              </div>
-              <div className="custom-array-input-row" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                <input
-                  type="text"
-                  className={`custom-input-inline ${hasInvalidTokens || isCustomEmpty ? 'input-error' : ''}`}
-                  value={customArrayStr}
-                  placeholder="e.g. 10, 5, 20, 15, 30"
-                  onChange={(e) => handleCustomArrayTextChange(e.target.value)}
-                  style={{ flex: '1 1 180px', height: '40px', minWidth: '0' }}
-                />
-                <CsvUploader onUploadSuccess={(parsed) => handleCustomArrayTextChange(parsed.join(', '))} />
-              </div>
-            </div>
-          ) : (
+          {!isCustomMode && (
             <label className="field">
               <span>Array Size</span>
               <input
@@ -943,6 +923,26 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
               }}
             />
           </label>
+
+          {isCustomMode && (
+            <div className="field custom-values-field" style={{ gridColumn: '1 / -1' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '4px' }}>
+                <span>Custom Values (comma-separated or file upload)</span>
+                <span className="field-hint-text">Accepts .csv / .txt</span>
+              </div>
+              <div className="custom-array-input-row" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  className={`custom-input-inline ${hasInvalidTokens || isCustomEmpty ? 'input-error' : ''}`}
+                  value={customArrayStr}
+                  placeholder="e.g. 10, 5, 20, 15, 30"
+                  onChange={(e) => handleCustomArrayTextChange(e.target.value)}
+                  style={{ flex: '1 1 180px', height: '40px', minWidth: '0' }}
+                />
+                <CsvUploader onUploadSuccess={(parsed) => handleCustomArrayTextChange(parsed.join(', '))} />
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

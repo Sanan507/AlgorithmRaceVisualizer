@@ -479,7 +479,7 @@ export function HeroMiniCanvas() {
       <div className="hero-canvas-header">
         <div className="hero-canvas-title-group">
           <div className="live-pulse-dot" />
-          <span className="hero-canvas-badge">LIVE HARDWARE ACCELERATED SIMULATOR</span>
+          <span className="hero-canvas-badge">Live Simulator</span>
         </div>
         <div className="hero-canvas-actions">
           <button
@@ -511,19 +511,21 @@ export function HeroMiniCanvas() {
 
       <div className="hero-canvas-footer-stats">
         <div className="lane-stat-pill lane-1-pill">
-          <Zap size={13} className="pill-icon text-purple-400" />
+          <Zap size={13} className="pill-icon" />
           <span className="pill-title">{lane1Algo}:</span>
-          <span className="pill-val">{lane1Stats.comparisons} comps</span>
+          <span className="pill-val tabular-nums">{lane1Stats.comparisons} comps</span>
           <span className={`pill-badge ${lane1Stats.status.includes('Winner') ? 'badge-winner' : ''}`}>
-            {lane1Stats.status}
+            · {lane1Stats.status}
           </span>
         </div>
 
         <div className="lane-stat-pill lane-2-pill">
-          <Zap size={13} className="pill-icon text-blue-400" />
+          <Zap size={13} className="pill-icon" />
           <span className="pill-title">{lane2Algo}:</span>
-          <span className="pill-val">{lane2Stats.comparisons} comps</span>
-          <span className="pill-badge">{lane2Stats.status}</span>
+          <span className="pill-val tabular-nums">{lane2Stats.comparisons} comps</span>
+          <span className={`pill-badge ${lane2Stats.status.includes('Winner') ? 'badge-winner' : ''}`}>
+            · {lane2Stats.status}
+          </span>
         </div>
       </div>
     </div>

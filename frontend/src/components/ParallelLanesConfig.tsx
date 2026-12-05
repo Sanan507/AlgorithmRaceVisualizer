@@ -36,9 +36,6 @@ export function ParallelLanesConfig({
         <div className="parallel-lanes-title-group">
           <Layers size={14} className="parallel-lanes-icon" aria-hidden="true" />
           <span className="parallel-lanes-title">Parallel Lanes</span>
-          <span className="parallel-lanes-badge tabular-nums">
-            {algorithms.length} {algorithms.length === 1 ? 'Algorithm' : 'Algorithms'}
-          </span>
         </div>
 
         <div className="lane-count-control" role="group" aria-label="Number of parallel lanes">

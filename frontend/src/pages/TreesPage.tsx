@@ -523,33 +523,38 @@ export const TreesPage: React.FC = () => {
         <section className="tree-canvas-panel">
           <header className="tree-canvas-header">
             <div className="tree-canvas-title-group">
-              <span className={`status-pill ${isCompleted ? 'status-badge--finished' : isPlaying ? 'status-badge--running' : 'status-badge--ready'}`}>
-                {isCompleted ? '✓ Completed' : isPlaying ? '⚡ Simulating' : 'Ready'}
-              </span>
               <h2 className="tree-canvas-title">
                 {treeType === 'bst' ? 'Binary Search Tree Canvas' : treeType === 'avl' ? 'AVL Tree (Self-Balancing) Canvas' : 'Red-Black Tree Canvas'}
               </h2>
+              <span style={{
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                color: isCompleted ? '#34d399' : isPlaying ? '#a78bfa' : 'var(--color-text-muted)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
+                {isCompleted ? 'Completed' : isPlaying ? 'Simulating' : 'Ready'}
+              </span>
             </div>
 
             <div className="tree-canvas-meta">
-              <div className="tree-stat-chip">
-                <span>Nodes:</span>
-                <strong>{treeValues.length}</strong>
-              </div>
+              <span className="tree-stat-chip">
+                Nodes: <strong>{treeValues.length}</strong>
+              </span>
               {maxDepth > 0 && (
-                <div className="tree-stat-chip">
-                  <span>Depth:</span>
-                  <strong>{maxDepth}</strong>
-                </div>
+                <span className="tree-stat-chip">
+                  Depth: <strong>{maxDepth}</strong>
+                </span>
               )}
               {treeType === 'avl' && (
-                <div className="tree-stat-chip">
-                  <span>Balance:</span>
-                  <strong>|BF| ≤ 1</strong>
-                </div>
+                <span className="tree-stat-chip">
+                  Balance: <strong>|BF| ≤ 1</strong>
+                </span>
               )}
               {currentFrame?.eventType && currentFrame.eventType !== 'INIT' && (
-                <span className="status-pill warning" style={{ fontSize: '11px', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '0.74rem', fontWeight: 600, fontFamily: 'var(--font-mono)', color: '#fbbf24', textTransform: 'uppercase' }}>
                   {currentFrame.eventType.replace(/_/g, ' ')}
                 </span>
               )}
@@ -589,11 +594,7 @@ export const TreesPage: React.FC = () => {
                   Visited Sequence ({traversalResult.length} nodes):
                 </div>
                 <div className="tree-sequence-badges">
-                  {traversalResult.map((val, i) => (
-                    <span key={i} className="tree-sequence-badge">
-                      {val}
-                    </span>
-                  ))}
+                  {traversalResult.join(' → ')}
                 </div>
               </div>
             )}

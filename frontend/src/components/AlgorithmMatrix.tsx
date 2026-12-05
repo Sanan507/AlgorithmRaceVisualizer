@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Play, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { Play, Search, ShieldCheck } from 'lucide-react';
 
 export interface AlgorithmItem {
   id: string;
@@ -360,10 +360,6 @@ export function AlgorithmMatrix({ onNavigate }: Props) {
   return (
     <div className="algorithm-matrix-section">
       <div className="matrix-header">
-        <div className="matrix-badge">
-          <Sparkles size={14} className="text-amber-400" />
-          <span>ALGORITHM CATALOG & COMPLEXITY MATRIX</span>
-        </div>
         <h2 className="matrix-title">Benchmark Directory</h2>
         <p className="matrix-subtitle">
           Explore asymptotic time and space bounds across supported competitive algorithm suites.

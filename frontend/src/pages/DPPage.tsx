@@ -627,19 +627,20 @@ export const DPPage: React.FC = () => {
         <section className="panel" style={{ padding: '20px', position: 'relative' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span className="status-pill" style={{
-                background: isFinalStep ? 'rgba(16, 185, 129, 0.15)' : isPlaying ? 'rgba(59, 130, 246, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                color: isFinalStep ? '#34d399' : isPlaying ? '#60a5fa' : '#fbbf24',
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 700
-              }}>
-                {isFinalStep ? '✓ Solution Computed' : isPlaying ? '⚡ Evaluating Matrix...' : '⏸ Paused'}
-              </span>
               <strong style={{ fontSize: '1.05rem', color: 'var(--text)' }}>
                 {selectedAlgo === 'knapsack' ? '0/1 Knapsack DP Table' : selectedAlgo === 'lcs' ? 'LCS Subproblem Grid' : 'Edit Distance Operations Table'}
               </strong>
+              <span style={{
+                color: isFinalStep ? '#34d399' : isPlaying ? '#60a5fa' : '#fbbf24',
+                fontSize: '12px',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
+                {isFinalStep ? 'Computed' : isPlaying ? 'Evaluating...' : 'Paused'}
+              </span>
             </div>
             <span style={{ fontSize: '12px', color: 'var(--muted)', fontVariantNumeric: 'tabular-nums' }}>
               Dimensions: {rowLabels.length} × {colLabels.length}
@@ -714,7 +715,7 @@ export const DPPage: React.FC = () => {
                     <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {editOps.map((op, idx) => (
                         <div key={idx} style={{ padding: '8px 12px', borderRadius: '6px', background: 'var(--panel-2, rgba(255,255,255,0.03))', border: '1px solid var(--line, rgba(255,255,255,0.08))', fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span className={`status-pill ${op.op === 'KEEP' ? '' : 'warning'}`} style={{ fontSize: '0.75rem', fontWeight: 700 }}>{op.op}</span>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: op.op === 'KEEP' ? '#34d399' : '#fbbf24' }}>{op.op}</span>
                           <span style={{ color: 'var(--muted)' }}>{op.explanation}</span>
                         </div>
                       ))}

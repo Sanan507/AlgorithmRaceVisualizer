@@ -24,14 +24,8 @@ import {
   Check,
   Compass,
   Gauge,
-  Timer,
-  Workflow,
-  Target,
-  Award,
-  Flame,
   ShieldCheck,
   Sliders,
-  Sparkles,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -365,23 +359,18 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
 
         <nav className="gl-nav-links" aria-label="Main Navigation">
           <button type="button" onClick={() => scrollToSection('showcase')} className="gl-nav-link-btn">
-            <Layers size={14} className="text-amber-400" />
             <span>Arenas</span>
           </button>
           <button type="button" onClick={() => scrollToSection('simulator')} className="gl-nav-link-btn">
-            <Zap size={14} className="text-cyan-400" />
             <span>Simulator</span>
           </button>
           <button type="button" onClick={() => scrollToSection('architecture')} className="gl-nav-link-btn">
-            <Cpu size={14} className="text-purple-400" />
             <span>Architecture</span>
           </button>
           <button type="button" onClick={() => scrollToSection('specs')} className="gl-nav-link-btn">
-            <Sliders size={14} className="text-emerald-400" />
             <span>Specs</span>
           </button>
           <button type="button" onClick={() => scrollToSection('matrix')} className="gl-nav-link-btn">
-            <Binary size={14} className="text-blue-400" />
             <span>Matrix</span>
           </button>
         </nav>
@@ -394,7 +383,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
-            {isDark ? <Sun size={17} className="text-amber-400" /> : <Moon size={17} />}
+            {isDark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
           <button
@@ -481,36 +470,36 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
             style={{ padding: '12px 26px', fontSize: '0.98rem' }}
             onClick={() => scrollToSection('simulator')}
           >
-            <Play size={16} className="text-cyan-400" />
+            <Play size={16} />
             <span>Interactive Simulator</span>
           </button>
         </div>
 
-        {/* Floating Interactive Hotkeys Dock */}
+        {/* Architectural Hotkeys Dock */}
         <div className="gl-hero-dock">
           <span className="gl-dock-label">Direct Arenas:</span>
           <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('sorting')}>
-            <BarChart3 size={13} className="text-amber-400" />
+            <BarChart3 size={13} />
             <kbd>1</kbd> <span>Sorting</span>
           </button>
           <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('searching')}>
-            <Binary size={13} className="text-blue-400" />
+            <Binary size={13} />
             <kbd>2</kbd> <span>Search</span>
           </button>
           <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('pathfinding')}>
-            <Compass size={13} className="text-cyan-400" />
+            <Compass size={13} />
             <kbd>3</kbd> <span>Pathfinding</span>
           </button>
           <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('dp')}>
-            <Layers size={13} className="text-purple-400" />
+            <Layers size={13} />
             <kbd>4</kbd> <span>DP</span>
           </button>
           <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('trees')}>
-            <Cpu size={13} className="text-emerald-400" />
+            <Cpu size={13} />
             <kbd>5</kbd> <span>Trees</span>
           </button>
           <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('quiz')}>
-            <Trophy size={13} className="text-yellow-400" />
+            <Trophy size={13} />
             <kbd>6</kbd> <span>AlgoGym</span>
           </button>
         </div>
@@ -520,14 +509,10 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       <section id="simulator" className="gl-simulator-section">
         <div className="gl-console-frame">
           <div className="gl-console-header">
-            <div className="gl-console-dots">
-              <span className="gl-dot gl-dot-red" />
-              <span className="gl-dot gl-dot-yellow" />
-              <span className="gl-dot gl-dot-green" />
-            </div>
+            <span className="gl-console-channel">BENCHMARK // 60 FPS</span>
             <div className="gl-console-title">
-              <Activity size={15} className="text-emerald-400" />
-              <span>Dual-Lane Simulation Engine (60 FPS)</span>
+              <Activity size={14} />
+              <span>Dual-Lane Simulation Engine</span>
             </div>
             <div className="gl-console-meta">
               <span className="gl-telemetry-badge">
@@ -538,7 +523,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
           </div>
 
           <div className="gl-console-body">
-            <Suspense fallback={<div style={{ height: '340px', background: '#090a10', borderRadius: '10px' }} />}>
+            <Suspense fallback={<div style={{ height: '340px', background: 'var(--gl-surface-elevated)', borderRadius: '8px' }} />}>
               <HeroMiniCanvas />
             </Suspense>
           </div>
@@ -548,10 +533,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       {/* ── 5. Interactive Stacking Arenas ── */}
       <section id="showcase" className="gl-showcase-section">
         <div className="gl-section-heading-wrap">
-          <div className="gl-section-pill">
-            <Layers size={13} />
-            <span>Interactive Arenas</span>
-          </div>
           <h2 className="gl-section-title">Test drive the arenas live</h2>
           <p className="gl-section-desc">
             Interact with the core simulation engines directly on this page before launching a full-scale competition.
@@ -566,7 +547,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
               className={`gl-stack-tab-btn ${activeTab === 'sorting' ? 'active tab-sorting' : ''}`}
               onClick={() => handleTabClick('sorting', 'card-sorting')}
             >
-              <span className="gl-tab-icon-wrap" style={{ background: 'rgba(252, 109, 38, 0.15)', color: '#fc6d26' }}>
+              <span className="gl-tab-icon-wrap">
                 <BarChart3 size={15} />
               </span>
               <span>Sorting Arena</span>
@@ -576,7 +557,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
               className={`gl-stack-tab-btn ${activeTab === 'pathfinding' ? 'active tab-pathfinding' : ''}`}
               onClick={() => handleTabClick('pathfinding', 'card-pathfinding')}
             >
-              <span className="gl-tab-icon-wrap" style={{ background: 'rgba(6, 182, 212, 0.15)', color: '#06b6d4' }}>
+              <span className="gl-tab-icon-wrap">
                 <Compass size={15} />
               </span>
               <span>Pathfinding Grid</span>
@@ -586,7 +567,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
               className={`gl-stack-tab-btn ${activeTab === 'dp' ? 'active tab-dp' : ''}`}
               onClick={() => handleTabClick('dp', 'card-dp')}
             >
-              <span className="gl-tab-icon-wrap" style={{ background: 'rgba(139, 92, 246, 0.15)', color: '#8b5cf6' }}>
+              <span className="gl-tab-icon-wrap">
                 <Layers size={15} />
               </span>
               <span>DP Matrix</span>
@@ -596,7 +577,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
               className={`gl-stack-tab-btn ${activeTab === 'quiz' ? 'active tab-quiz' : ''}`}
               onClick={() => handleTabClick('quiz', 'card-quiz')}
             >
-              <span className="gl-tab-icon-wrap" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}>
+              <span className="gl-tab-icon-wrap">
                 <Trophy size={15} />
               </span>
               <span>Complexity Drills</span>
@@ -634,21 +615,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
                 <p className="gl-card-desc">
                   Run QuickSort, MergeSort, and HeapSort simultaneously on identical seeds. Observe active comparisons, pivot partitioning, and sorted sub-arrays in real time.
                 </p>
-
-                <div className="gl-spec-pills">
-                  <span className="gl-spec-pill">
-                    <Gauge size={13} className="text-amber-400" />
-                    <span>O(n log n) Best</span>
-                  </span>
-                  <span className="gl-spec-pill">
-                    <Timer size={13} className="text-amber-400" />
-                    <span>Microsecond Precision</span>
-                  </span>
-                  <span className="gl-spec-pill">
-                    <Volume2 size={13} className="text-amber-400" />
-                    <span>Web Audio Synced</span>
-                  </span>
-                </div>
               </div>
 
               <div>
@@ -751,21 +717,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
                 <p className="gl-card-desc">
                   Draw obstacle barriers directly on the grid and watch BFS and A* compute shortest routes with instantaneous frontier exploration.
                 </p>
-
-                <div className="gl-spec-pills">
-                  <span className="gl-spec-pill">
-                    <Workflow size={13} className="text-cyan-400" />
-                    <span>O(V + E) Bounds</span>
-                  </span>
-                  <span className="gl-spec-pill">
-                    <Target size={13} className="text-cyan-400" />
-                    <span>Manhattan Metric</span>
-                  </span>
-                  <span className="gl-spec-pill">
-                    <Activity size={13} className="text-cyan-400" />
-                    <span>Frontier Inspector</span>
-                  </span>
-                </div>
               </div>
 
               <div>
@@ -859,21 +810,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
                 <p className="gl-card-desc">
                   Trace exact top and diagonal parent lookups cell-by-cell in 0/1 Knapsack, Coin Change, and Longest Common Subsequence.
                 </p>
-
-                <div className="gl-spec-pills">
-                  <span className="gl-spec-pill">
-                    <Layers size={13} className="text-purple-400" />
-                    <span>Bottom-Up Tabulation</span>
-                  </span>
-                  <span className="gl-spec-pill">
-                    <Cpu size={13} className="text-purple-400" />
-                    <span>O(n · W) Matrix</span>
-                  </span>
-                  <span className="gl-spec-pill">
-                    <Sparkles size={13} className="text-purple-400" />
-                    <span>Color-Coded Lookups</span>
-                  </span>
-                </div>
               </div>
 
               <div>
@@ -994,21 +930,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
                 <p className="gl-card-desc">
                   Sharpen runtime intuition and edge-case handling with interactive LeetCode and competitive programming challenges.
                 </p>
-
-                <div className="gl-spec-pills">
-                  <span className="gl-spec-pill">
-                    <Award size={13} className="text-emerald-400" />
-                    <span>LeetCode Patterns</span>
-                  </span>
-                  <span className="gl-spec-pill">
-                    <Flame size={13} className="text-emerald-400" />
-                    <span>Instant Score Telemetry</span>
-                  </span>
-                  <span className="gl-spec-pill">
-                    <ShieldCheck size={13} className="text-emerald-400" />
-                    <span>Edge-Case Sandboxes</span>
-                  </span>
-                </div>
               </div>
 
               <div>
@@ -1103,10 +1024,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       {/* ── 6. System Architecture ── */}
       <section id="architecture" className="gl-architecture-section">
         <div className="gl-section-heading-wrap">
-          <div className="gl-section-pill">
-            <Cpu size={13} />
-            <span>Under The Hood</span>
-          </div>
           <h2 className="gl-section-title">Engineered for computational precision</h2>
           <p className="gl-section-desc">
             Direct bitmap execution and deterministic random generation eliminate browser lag and benchmark bias.
@@ -1124,11 +1041,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
             <p className="gl-arch-desc">
               Direct bitmap rendering avoids DOM reflows and layout recalculations during high-frequency array swaps.
             </p>
-            <div className="gl-arch-tags">
-              <span className="gl-arch-tag">Direct 2D Context</span>
-              <span className="gl-arch-tag">requestAnimationFrame</span>
-              <span className="gl-arch-tag">Zero DOM Thrash</span>
-            </div>
           </div>
 
           <div className="gl-arch-card">
@@ -1141,11 +1053,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
             <p className="gl-arch-desc">
               Every multi-lane race generates identical pseudo-random sequences across lanes to ensure mathematical parity.
             </p>
-            <div className="gl-arch-tags">
-              <span className="gl-arch-tag">Seed Parity</span>
-              <span className="gl-arch-tag">Replayability</span>
-              <span className="gl-arch-tag">Reproducible Runs</span>
-            </div>
           </div>
 
           <div className="gl-arch-card">
@@ -1158,11 +1065,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
             <p className="gl-arch-desc">
               Logarithmic frequency synthesis maps array element values to distinct acoustic pitches for sensory inspection.
             </p>
-            <div className="gl-arch-tags">
-              <span className="gl-arch-tag">Web Audio API</span>
-              <span className="gl-arch-tag">Logarithmic Hz</span>
-              <span className="gl-arch-tag">Gain Envelopes</span>
-            </div>
           </div>
         </div>
       </section>
@@ -1170,10 +1072,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       {/* ── 7. Technical Specification Table ── */}
       <section id="specs" className="gl-spec-section">
         <div className="gl-section-heading-wrap">
-          <div className="gl-section-pill">
-            <Sliders size={13} />
-            <span>Technical Audit</span>
-          </div>
           <h2 className="gl-section-title">Conventional Visualizers vs AlgoRace</h2>
           <p className="gl-section-desc">
             A direct architectural comparison between single-threaded browser toys and a scientific benchmarking engine.
@@ -1192,56 +1090,56 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
             <tbody>
               <tr>
                 <td className="gl-spec-metric-name">
-                  <Activity size={16} className="text-amber-400" />
+                  <Activity size={16} />
                   <span>Execution Model</span>
                 </td>
                 <td className="gl-spec-legacy-val">Single algorithm in isolation</td>
                 <td className="gl-spec-algorace-val">
-                  <Check size={15} className="text-emerald-400" />
+                  <Check size={15} />
                   <span>Concurrent multi-lane race</span>
                 </td>
               </tr>
               <tr>
                 <td className="gl-spec-metric-name">
-                  <ShieldCheck size={16} className="text-cyan-400" />
+                  <ShieldCheck size={16} />
                   <span>Dataset Parity</span>
                 </td>
                 <td className="gl-spec-legacy-val">Unpaired random arrays (biased)</td>
                 <td className="gl-spec-algorace-val">
-                  <Check size={15} className="text-emerald-400" />
+                  <Check size={15} />
                   <span>Deterministic seed preservation</span>
                 </td>
               </tr>
               <tr>
                 <td className="gl-spec-metric-name">
-                  <Cpu size={16} className="text-purple-400" />
+                  <Cpu size={16} />
                   <span>Rendering Pipeline</span>
                 </td>
                 <td className="gl-spec-legacy-val">DOM elements (reflow stutter)</td>
                 <td className="gl-spec-algorace-val">
-                  <Check size={15} className="text-emerald-400" />
+                  <Check size={15} />
                   <span>Hardware 60 FPS HTML5 Canvas</span>
                 </td>
               </tr>
               <tr>
                 <td className="gl-spec-metric-name">
-                  <Sliders size={16} className="text-blue-400" />
+                  <Sliders size={16} />
                   <span>Timeline Control</span>
                 </td>
                 <td className="gl-spec-legacy-val">Play / Pause only</td>
                 <td className="gl-spec-algorace-val">
-                  <Check size={15} className="text-emerald-400" />
+                  <Check size={15} />
                   <span>Frame-accurate scrubbing seek bar</span>
                 </td>
               </tr>
               <tr>
                 <td className="gl-spec-metric-name">
-                  <Volume2 size={16} className="text-emerald-400" />
+                  <Volume2 size={16} />
                   <span>Acoustic Feedback</span>
                 </td>
                 <td className="gl-spec-legacy-val">Mute / None</td>
                 <td className="gl-spec-algorace-val">
-                  <Check size={15} className="text-emerald-400" />
+                  <Check size={15} />
                   <span>Synthesized Web Audio polyphony</span>
                 </td>
               </tr>
@@ -1253,10 +1151,6 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       {/* ── 8. Comprehensive Algorithm Matrix ── */}
       <section id="matrix" style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px 70px' }}>
         <div className="gl-section-heading-wrap">
-          <div className="gl-section-pill">
-            <Binary size={13} />
-            <span>Reference Matrix</span>
-          </div>
           <h2 className="gl-section-title">Asymptotic Complexity Directory</h2>
           <p className="gl-section-desc">
             Search, filter, and inspect Big-O bounds across all implemented algorithms.
@@ -1264,7 +1158,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
         </div>
 
         <div style={{ marginTop: '24px' }}>
-          <Suspense fallback={<div style={{ height: '320px', background: '#0e1017', borderRadius: '12px' }} />}>
+          <Suspense fallback={<div style={{ height: '320px', background: 'var(--gl-surface)', borderRadius: '10px' }} />}>
             <AlgorithmMatrix onNavigate={handleNavClick} />
           </Suspense>
         </div>
@@ -1346,13 +1240,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
 
         <div className="gl-footer-bottom">
           <span>© 2026 AlgoRace. Built by <strong>Sanan</strong>. Open source on GitHub.</span>
-          <div className="gl-footer-chips">
-            <span className="gl-footer-chip">React 18</span>
-            <span className="gl-footer-chip">TypeScript</span>
-            <span className="gl-footer-chip">Spring Boot 3.4</span>
-            <span className="gl-footer-chip">HTML5 Canvas</span>
-            <span className="gl-footer-chip">Web Audio</span>
-          </div>
+          <span className="gl-footer-meta">React 18 · TypeScript · Spring Boot 3.4 · HTML5 Canvas · Web Audio</span>
         </div>
       </footer>
     </div>

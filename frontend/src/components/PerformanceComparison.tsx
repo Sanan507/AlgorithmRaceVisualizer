@@ -439,7 +439,7 @@ export function PerformanceComparison({
                             className="chart-fill frontier-fill" 
                             style={{ 
                               width: `${frontierPercent}%`,
-                              background: 'linear-gradient(90deg, #c084fc, #818cf8)'
+                              background: '#3b82f6'
                             }} 
                           />
                         </div>
@@ -452,7 +452,7 @@ export function PerformanceComparison({
                             className="chart-fill path-fill" 
                             style={{ 
                               width: `${pathPercent}%`,
-                              background: 'linear-gradient(90deg, #fbbf24, #f59e0b)'
+                              background: '#d97706'
                             }} 
                           />
                         </div>
@@ -465,7 +465,7 @@ export function PerformanceComparison({
                             className="chart-fill time-fill" 
                             style={{ 
                               width: `${Math.max(3, (lane.pathCost / maxPathCost) * 100)}%`,
-                              background: 'linear-gradient(90deg, #10b981, #059669)'
+                              background: '#10b981'
                             }} 
                           />
                         </div>
@@ -515,7 +515,7 @@ export function PerformanceComparison({
                             className="chart-fill time-fill" 
                             style={{ 
                               width: `${timePercent}%`,
-                              background: 'linear-gradient(90deg, #8b5cf6, #d946ef)'
+                              background: 'var(--color-accent-primary)'
                             }} 
                           />
                         </div>
@@ -558,7 +558,7 @@ export function PerformanceComparison({
                         className="chart-fill swaps-fill" 
                         style={{ 
                           width: `${lane.secValue === 0 ? 0 : Math.max(3, (lane.secValue / Math.max(1, ...laneData.map(l => l.secValue))) * 100)}%`,
-                          background: 'linear-gradient(90deg, #3b82f6, #06b6d4)'
+                          background: '#3b82f6'
                         }} 
                       />
                     </div>

@@ -812,7 +812,7 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
             <h1>Sorting Arena</h1>
             {typeof size === 'number' && size >= 1000 && (
               <span className="worker-pill-badge" title="Simulations for N >= 1,000 are computed in a background Web Worker">
-                <Cpu size={13} className="text-cyan-400" />
+                <Cpu size={13} />
                 <span>Web Worker Isolated</span>
               </span>
             )}
@@ -830,7 +830,7 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
             </div>
           )}
           <button className="btn btn-secondary" onClick={handleShareRun} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Share2 size={16} className="text-cyan-400" /> Share Benchmark
+            <Share2 size={15} /> Share Benchmark
           </button>
         </div>
       </header>
@@ -910,7 +910,7 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
 
         <div className="arena-config-divider" />
 
-        <div className="arena-dataset-grid">
+        <div className={`arena-dataset-grid${isCustomMode ? ' arena-dataset-grid--custom' : ''}`}>
           <SelectField
             label="Dataset"
             value={isCustomMode ? 'Custom' : datasetType}
@@ -925,7 +925,6 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
                 type="button"
                 className={`btn-custom-toggle ${isCustomMode ? 'active' : ''}`}
                 onClick={handleToggleCustomMode}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
                 {isCustomMode ? <><Check size={14} /> Custom Mode</> : <><SlidersHorizontal size={14} /> Custom Array</>}
               </button>
@@ -933,9 +932,8 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
                 type="button"
                 className="btn btn-secondary math-suite-btn"
                 onClick={() => setIsModalOpen(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                <Zap size={14} className="text-amber-500" fill="currentColor" /> Math Suite
+                <Zap size={14} /> Math Suite
               </button>
             </div>
           </div>

@@ -14,17 +14,17 @@ import type { SimulationFrame } from '../models/types';
 import { getCanvasScale } from '../utils/canvasScale';
 
 const COLORS = {
-  bgDark: '#0b0b1e',
-  bgLight: '#f2f7ff',
+  bgDark: '#0e1015',
+  bgLight: '#faf9f6',
   gridDark: 'rgba(255, 255, 255, 0.03)',
-  gridLight: 'rgba(0, 101, 145, 0.08)',
+  gridLight: 'rgba(20, 21, 24, 0.06)',
   barDark: '#4f46e5',
-  barLight: '#6366f1',
+  barLight: '#4f46e5',
   compare: '#ff9e00',
   sorted: '#10b981',
   pivot: '#f72585',
   heap: '#fb923c',
-  merge: '#00f2fe',
+  merge: '#0ea5e9',
 };
 
 interface SortingCanvasProps {
@@ -198,15 +198,15 @@ export const SortingCanvas = memo(function SortingCanvas({
         ctx.fillRect(x + 1, y, Math.max(1, barW - 2), 1);
       }
 
-      // Numerical label for small/medium datasets
+      // Numerical label above bar (canvas background determines text polarity)
       if (barW >= 8 || n <= 45) {
-        ctx.fillStyle = isSpecial
+        ctx.fillStyle = isLight
+          ? '#141518'
+          : isSpecial
           ? '#ffffff'
-          : isLight
-          ? '#1e293b'
-          : 'rgba(243, 244, 246, 0.85)';
+          : 'rgba(243, 244, 246, 0.88)';
         const fontSize = barW < 12 ? 8 : 10;
-        ctx.font = `${fontSize}px "JetBrains Mono", monospace`;
+        ctx.font = `${isSpecial ? '700 ' : ''}${fontSize}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.fillText(String(value), x + barW / 2, Math.max(10, y - 4));
       }

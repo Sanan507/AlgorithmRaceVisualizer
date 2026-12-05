@@ -27,8 +27,6 @@ export const AlgoRaceLogo: React.FC<LogoProps> = ({
   tagline,
   badge,
 }) => {
-  const gradientId = React.useId().replace(/:/g, '-');
-
   return (
     <div
       className={`algorace-brand-logo ${className}`}
@@ -53,25 +51,16 @@ export const AlgoRaceLogo: React.FC<LogoProps> = ({
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
         >
-          <defs>
-            <linearGradient id={`${gradientId}-bars`} x1="0" y1="32" x2="32" y2="0">
-              <stop offset="0%" stopColor="#6366f1" />
-              <stop offset="50%" stopColor="#ec4899" />
-              <stop offset="100%" stopColor="#fc6d26" />
-            </linearGradient>
-          </defs>
-
-          {/* Ascending lanes: short, mid, tall. Opacity carries the depth so the
-              shape stays readable without extra strokes or shadows. */}
+          {/* Three sorted lanes: two neutral ink bars + one Signal Vermilion bar */}
           <rect
             className="logo-bar logo-bar--1"
             x="4"
             y="18"
             width="5.5"
             height="10"
-            rx="2.75"
-            fill={`url(#${gradientId}-bars)`}
-            opacity="0.55"
+            rx="1.5"
+            fill="currentColor"
+            opacity="0.34"
           />
           <rect
             className="logo-bar logo-bar--2"
@@ -79,9 +68,9 @@ export const AlgoRaceLogo: React.FC<LogoProps> = ({
             y="11"
             width="5.5"
             height="17"
-            rx="2.75"
-            fill={`url(#${gradientId}-bars)`}
-            opacity="0.8"
+            rx="1.5"
+            fill="currentColor"
+            opacity="0.64"
           />
           <rect
             className="logo-bar logo-bar--3"
@@ -89,8 +78,8 @@ export const AlgoRaceLogo: React.FC<LogoProps> = ({
             y="4"
             width="5.5"
             height="24"
-            rx="2.75"
-            fill={`url(#${gradientId}-bars)`}
+            rx="1.5"
+            fill="var(--color-accent-primary, #e04f16)"
           />
         </svg>
       </div>
@@ -105,18 +94,10 @@ export const AlgoRaceLogo: React.FC<LogoProps> = ({
                 fontWeight: 700,
                 fontSize: size * 0.56,
                 letterSpacing: '-0.03em',
+                color: 'var(--color-text-primary)',
               }}
             >
-              Algo
-              <span
-                style={{
-                  background: 'linear-gradient(135deg, #fc6d26 0%, #ec4899 50%, #8b5cf6 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                }}
-              >
-                Race
-              </span>
+              Algo<span style={{ color: 'var(--color-accent-primary, #e04f16)' }}>Race</span>
             </span>
             {badge && (
               <span
@@ -125,11 +106,7 @@ export const AlgoRaceLogo: React.FC<LogoProps> = ({
                   fontFamily: 'var(--font-mono)',
                   fontSize: '0.65rem',
                   fontWeight: 600,
-                  padding: '1.5px 6px',
-                  borderRadius: '6px',
-                  background: 'rgba(252, 109, 38, 0.12)',
-                  border: '1px solid rgba(252, 109, 38, 0.3)',
-                  color: '#fc6d26',
+                  color: 'var(--color-text-muted)',
                   letterSpacing: '0.02em',
                 }}
               >

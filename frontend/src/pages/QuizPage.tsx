@@ -203,13 +203,7 @@ export function QuizPage({ onNavigateArena }: QuizPageProps) {
       {/* Page Header */}
       <header className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1>AlgoGym & Interactive Challenge Arena</h1>
-            <span className="worker-pill-badge" style={{ background: 'rgba(252, 109, 38, 0.15)', borderColor: '#fc6d26', color: '#fc6d26' }}>
-              <Sparkles size={13} className="text-amber-400" />
-              <span>SaaS Gamification Engine</span>
-            </span>
-          </div>
+          <h1>AlgoGym & Interactive Challenge Arena</h1>
           <p>Sharpen algorithmic intuition through live race wagering, empirical stress tests, and bug diagnosis.</p>
         </div>
 
@@ -293,6 +287,7 @@ export function QuizPage({ onNavigateArena }: QuizPageProps) {
             <div className="gym-card-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="gym-difficulty-badge">{currentPredictionChallenge.difficulty}</span>
+                <span style={{ color: 'var(--color-text-muted)' }}>·</span>
                 <span className="gym-category-pill">{currentPredictionChallenge.category.toUpperCase()}</span>
               </div>
               <span style={{ fontSize: '0.82rem', fontFamily: 'var(--font-mono)', color: 'var(--color-text-muted)' }}>
@@ -439,6 +434,7 @@ export function QuizPage({ onNavigateArena }: QuizPageProps) {
             <div className="gym-card-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="gym-difficulty-badge">{currentBugChallenge.difficulty}</span>
+                <span style={{ color: 'var(--color-text-muted)' }}>·</span>
                 <span className="gym-category-pill">{currentBugChallenge.category.toUpperCase()}</span>
               </div>
               <span style={{ fontSize: '0.82rem', fontFamily: 'var(--font-mono)', color: 'var(--color-text-muted)' }}>
@@ -546,9 +542,10 @@ export function QuizPage({ onNavigateArena }: QuizPageProps) {
           <div className="gym-card">
             <div className="gym-card-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="gym-difficulty-badge" style={{ background: 'rgba(168, 85, 247, 0.2)', borderColor: '#a855f7', color: '#c084fc' }}>
+                <span className="gym-difficulty-badge" style={{ color: '#c084fc' }}>
                   PROCEDURAL
                 </span>
+                <span style={{ color: 'var(--color-text-muted)' }}>·</span>
                 <span className="gym-category-pill">{proceduralChallenge.datasetType.toUpperCase()}</span>
               </div>
               <button
@@ -651,9 +648,10 @@ export function QuizPage({ onNavigateArena }: QuizPageProps) {
           <div className="gym-card">
             <div className="gym-card-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="gym-difficulty-badge" style={{ background: 'rgba(245, 158, 11, 0.2)', borderColor: '#f59e0b', color: '#fbbf24' }}>
+                <span className="gym-difficulty-badge" style={{ color: '#fbbf24' }}>
                   DAILY SHOWDOWN
                 </span>
+                <span style={{ color: 'var(--color-text-muted)' }}>·</span>
                 <span className="gym-category-pill">SEED #{todaySeed}</span>
               </div>
               <span style={{ fontSize: '0.82rem', fontFamily: 'var(--font-mono)', color: 'var(--color-text-muted)' }}>

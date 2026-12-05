@@ -17,7 +17,7 @@ import { ArenaLoadingOverlay } from '../components/ArenaLoadingOverlay';
 import type { CatalogResponse, RaceLaneResponse, RaceResponse, SimulationFrame } from '../models/types';
 import { api, ApiTimeoutError } from '../services/api';
 import { StepExplanationCard } from '../components/StepExplanationCard';
-import { Share2, RefreshCw, Sparkles, Palette, Cpu } from 'lucide-react';
+import { Share2, RefreshCw, Cpu } from 'lucide-react';
 import { getUrlParams } from '../utils/urlParams';
 import { generateClientMaze } from '../utils/clientMazeGenerator';
 import { appendHistory } from '../utils/historyStorage';
@@ -731,16 +731,12 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
 
         {/* 2. Maze Generator & Canvas Tools Grid */}
         <div className="control-suite-grid">
-          {/* Maze & Terrain Generator Suite */}
-          <div className="suite-card generator-suite-card">
-            <div className="suite-title">
-              <Sparkles size={15} className="suite-icon" />
-              <span>Maze & Layout Generator Suite</span>
-            </div>
+          {/* Maze & Terrain Generator */}
+          <div className="suite-section">
             <div className="suite-controls">
               <div className="select-field-container">
                 <SelectField
-                  label="Select Pattern Algorithm"
+                  label="Maze Layout Pattern"
                   value={mazeType}
                   options={availableMazeTypes}
                   onChange={handleMazeTypeChange}
@@ -755,65 +751,64 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
                 }}
                 title="Generate new layout from selected algorithm"
               >
-                <RefreshCw size={15} />
-                <span>Generate Layout</span>
+                <RefreshCw size={14} />
+                <span>Generate</span>
               </button>
             </div>
           </div>
 
           {/* Interactive Grid Canvas Painting Tools */}
-          <div className="suite-card canvas-mode-card">
-            <div className="suite-title">
-              <Palette size={15} className="suite-icon" />
-              <span>Grid Interactive Canvas Mode</span>
-            </div>
-            <div className="draw-mode-controls">
-              <button
-                type="button"
-                className={`draw-mode-btn mode-wall ${drawMode === 'WALL' ? 'active' : ''}`}
-                onClick={() => setDrawMode('WALL')}
-              >
-                <span className="mode-icon">🧱</span>
-                <span>Walls</span>
-              </button>
-              <button
-                type="button"
-                className={`draw-mode-btn mode-start ${drawMode === 'START' ? 'active' : ''}`}
-                onClick={() => setDrawMode('START')}
-              >
-                <span className="mode-icon">🟢</span>
-                <span>Start</span>
-              </button>
-              <button
-                type="button"
-                className={`draw-mode-btn mode-target ${drawMode === 'TARGET' ? 'active' : ''}`}
-                onClick={() => setDrawMode('TARGET')}
-              >
-                <span className="mode-icon">🔴</span>
-                <span>Target</span>
-              </button>
-              <button
-                type="button"
-                className={`draw-mode-btn mode-weight ${drawMode === 'WEIGHT' ? 'active' : ''}`}
-                onClick={() => setDrawMode('WEIGHT')}
-              >
-                <span className="mode-icon">🏞️</span>
-                <span>Terrain / Weight</span>
-              </button>
+          <div className="suite-section suite-section--paint">
+            <div className="field">
+              <span>Canvas Paint Tool</span>
+              <div className="draw-mode-controls" role="group" aria-label="Canvas Paint Tool">
+                <button
+                  type="button"
+                  className={`draw-mode-btn ${drawMode === 'WALL' ? 'active' : ''}`}
+                  onClick={() => setDrawMode('WALL')}
+                >
+                  <span className="brush-swatch swatch-wall" aria-hidden="true" />
+                  <span>Walls</span>
+                </button>
+                <button
+                  type="button"
+                  className={`draw-mode-btn ${drawMode === 'START' ? 'active' : ''}`}
+                  onClick={() => setDrawMode('START')}
+                >
+                  <span className="brush-swatch swatch-start" aria-hidden="true" />
+                  <span>Start</span>
+                </button>
+                <button
+                  type="button"
+                  className={`draw-mode-btn ${drawMode === 'TARGET' ? 'active' : ''}`}
+                  onClick={() => setDrawMode('TARGET')}
+                >
+                  <span className="brush-swatch swatch-target" aria-hidden="true" />
+                  <span>Target</span>
+                </button>
+                <button
+                  type="button"
+                  className={`draw-mode-btn ${drawMode === 'WEIGHT' ? 'active' : ''}`}
+                  onClick={() => setDrawMode('WEIGHT')}
+                >
+                  <span className="brush-swatch swatch-weight" aria-hidden="true" />
+                  <span>Terrain</span>
+                </button>
+              </div>
             </div>
 
             {drawMode === 'WEIGHT' && (
               <div className="terrain-brush-container">
                 <div className="terrain-brush-title">
-                  <span>Select Terrain Paint Brush</span>
+                  <span>Terrain Weight Brush</span>
                 </div>
                 <div className="terrain-brush-grid">
                   {[
-                    { label: 'Mud (3x)', weight: 3, color: '#d97706', badgeBg: 'rgba(217, 119, 6, 0.15)' },
-                    { label: 'Water (5x)', weight: 5, color: '#0284c7', badgeBg: 'rgba(2, 132, 199, 0.15)' },
-                    { label: 'Forest (8x)', weight: 8, color: '#16a34a', badgeBg: 'rgba(22, 163, 74, 0.15)' },
-                    { label: 'Mountain (15x)', weight: 15, color: '#64748b', badgeBg: 'rgba(100, 116, 139, 0.15)' },
-                    { label: 'Clear (1x)', weight: 1, color: '#fc6d26', badgeBg: 'rgba(252, 109, 38, 0.15)' }
+                    { label: 'Mud (3x)', weight: 3, color: '#d97706', badgeBg: 'rgba(217, 119, 6, 0.12)' },
+                    { label: 'Water (5x)', weight: 5, color: '#0284c7', badgeBg: 'rgba(2, 132, 199, 0.12)' },
+                    { label: 'Forest (8x)', weight: 8, color: '#16a34a', badgeBg: 'rgba(22, 163, 74, 0.12)' },
+                    { label: 'Mountain (15x)', weight: 15, color: '#64748b', badgeBg: 'rgba(100, 116, 139, 0.12)' },
+                    { label: 'Clear (1x)', weight: 1, color: '#e04f16', badgeBg: 'rgba(224, 79, 22, 0.12)' }
                   ].map((t) => (
                     <button
                       key={t.weight}

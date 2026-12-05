@@ -187,12 +187,7 @@ export function SettingsPage({
           <div className="about-title-block">
             <h2>AlgoRace</h2>
             <span className="about-author-sub">Created by <strong>Sanan</strong></span>
-            <div className="about-badges">
-              <span className="tech-badge">React</span>
-              <span className="tech-badge">Spring Boot</span>
-              <span className="tech-badge">TypeScript</span>
-              <span className="tech-badge">Canvas</span>
-            </div>
+            <span className="about-tech-line">React · Spring Boot · TypeScript · Canvas</span>
           </div>
         </div>
 
@@ -219,7 +214,7 @@ export function SettingsPage({
           <h3>📊 Project Statistics</h3>
           <div className="about-stats-grid">
             <div className="about-stat-box">
-              <BarChart2 size={20} className="stat-icon text-indigo-400" />
+              <BarChart2 size={20} className="stat-icon" />
               <div>
                 <strong>12+ Algorithms</strong>
                 <span>Algorithms Implemented</span>
@@ -227,7 +222,7 @@ export function SettingsPage({
             </div>
 
             <div className="about-stat-box">
-              <Activity size={20} className="stat-icon text-cyan-400" />
+              <Activity size={20} className="stat-icon" />
               <div>
                 <strong>3 Arenas</strong>
                 <span>Sorting, Search, Pathfinding</span>
@@ -235,7 +230,7 @@ export function SettingsPage({
             </div>
 
             <div className="about-stat-box">
-              <Zap size={20} className="stat-icon text-emerald-400" />
+              <Zap size={20} className="stat-icon" />
               <div>
                 <strong>60 FPS</strong>
                 <span>Hardware Canvas Engine</span>
@@ -243,7 +238,7 @@ export function SettingsPage({
             </div>
 
             <div className="about-stat-box">
-              <Clock size={20} className="stat-icon text-amber-400" />
+              <Clock size={20} className="stat-icon" />
               <div>
                 <strong>Intensive Engineering</strong>
                 <span>Full-Stack Development</span>
@@ -251,7 +246,7 @@ export function SettingsPage({
             </div>
 
             <div className="about-stat-box">
-              <Code size={20} className="stat-icon text-purple-400" />
+              <Code size={20} className="stat-icon" />
               <div>
                 <strong>~5,000+ Lines</strong>
                 <span>Clean Modular Codebase</span>

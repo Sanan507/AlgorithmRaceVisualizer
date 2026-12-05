@@ -6,15 +6,15 @@ import { AlgoRaceLogo } from './AlgoRaceLogo';
 type Page = 'landing' | 'sorting' | 'searching' | 'pathfinding' | 'dp' | 'trees' | 'quiz' | 'history' | 'settings';
 
 const items = [
-  { id: 'landing',     label: 'Overview',            icon: LayoutGrid, hotkey: '0', color: 'indigo' },
-  { id: 'sorting',     label: 'Sorting Arena',       icon: BarChart3,  hotkey: '1', color: 'orange' },
-  { id: 'searching',   label: 'Search Arena',        icon: Search,     hotkey: '2', color: 'sky' },
-  { id: 'pathfinding', label: 'Pathfinding Arena',   icon: Route,      hotkey: '3', color: 'emerald' },
-  { id: 'dp',          label: 'DP Arena',            icon: Layers,     hotkey: '4', color: 'purple' },
-  { id: 'trees',       label: 'Tree Arena',          icon: Network,    hotkey: '5', color: 'teal' },
-  { id: 'quiz',        label: 'AlgoGym Arena',       icon: Trophy,     hotkey: 'Q', color: 'amber' },
-  { id: 'history',     label: 'Benchmarks',          icon: History,    hotkey: 'H', color: 'rose' },
-  { id: 'settings',    label: 'Settings',            icon: Settings,   hotkey: 'S', color: 'slate' },
+  { id: 'landing',     label: 'Overview',            icon: LayoutGrid, hotkey: '0' },
+  { id: 'sorting',     label: 'Sorting Arena',       icon: BarChart3,  hotkey: '1' },
+  { id: 'searching',   label: 'Search Arena',        icon: Search,     hotkey: '2' },
+  { id: 'pathfinding', label: 'Pathfinding Arena',   icon: Route,      hotkey: '3' },
+  { id: 'dp',          label: 'DP Arena',            icon: Layers,     hotkey: '4' },
+  { id: 'trees',       label: 'Tree Arena',          icon: Network,    hotkey: '5' },
+  { id: 'quiz',        label: 'AlgoGym Arena',       icon: Trophy,     hotkey: 'Q' },
+  { id: 'history',     label: 'Benchmarks',          icon: History,    hotkey: 'H' },
+  { id: 'settings',    label: 'Settings',            icon: Settings,   hotkey: 'S' },
 ] as const;
 
 export function Sidebar({
@@ -58,16 +58,16 @@ export function Sidebar({
 
       <aside className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-top">
-          <div 
-            className="brand-row" 
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: collapsed && !mobileOpen ? 'center' : 'space-between', 
-              width: '100%', 
-              padding: collapsed && !mobileOpen ? '0 0 16px' : '0 4px 24px', 
-              borderBottom: '1px solid var(--color-border-line)', 
-              marginBottom: collapsed && !mobileOpen ? '16px' : '24px' 
+          <div
+            className="brand-row"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: collapsed && !mobileOpen ? 'center' : 'space-between',
+              width: '100%',
+              padding: collapsed && !mobileOpen ? '0 0 14px' : '0 4px 18px',
+              borderBottom: '1px solid var(--color-border-line)',
+              marginBottom: collapsed && !mobileOpen ? '14px' : '18px',
             }}
           >
             <button
@@ -78,7 +78,7 @@ export function Sidebar({
               style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <AlgoRaceLogo
-                size={collapsed && !mobileOpen ? 28 : 38}
+                size={collapsed && !mobileOpen ? 26 : 32}
                 showText={!collapsed || Boolean(mobileOpen)}
                 tagline="Benchmark Engine"
               />
@@ -91,7 +91,7 @@ export function Sidebar({
           </div>
 
           <nav className="nav-list" role="navigation" aria-label="Main Navigation">
-            {items.map(({ id, label, icon: Icon, hotkey, color }) => (
+            {items.map(({ id, label, icon: Icon, hotkey }) => (
               <motion.button
                 key={id}
                 type="button"
@@ -99,13 +99,10 @@ export function Sidebar({
                 onClick={() => handleNav(id)}
                 title={collapsed ? `${label} (${hotkey})` : undefined}
                 aria-label={label}
-                whileHover={collapsed ? undefined : { x: 3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
-                whileTap={{ scale: 0.96 }}
+                whileTap={{ scale: 0.985 }}
               >
                 <div className="nav-item-glow" />
-                <span className={`sidebar-icon-pod sidebar-icon-pod-${color} ${active === id ? 'is-active' : ''}`}>
-                  <Icon size={17} strokeWidth={1.85} className="nav-icon" />
-                </span>
+                <Icon size={16} strokeWidth={1.75} className="nav-icon" aria-hidden="true" />
                 <span className="nav-label">{label}</span>
                 {(!collapsed || Boolean(mobileOpen)) && hotkey && (
                   <kbd className="sidebar-hotkey-badge">{hotkey}</kbd>
@@ -125,11 +122,6 @@ export function Sidebar({
             {collapsed ? <ChevronRight size={18} className="nav-icon" /> : <ChevronLeft size={18} className="nav-icon" />}
             <span className="nav-label">Collapse Sidebar</span>
           </button>
-
-          <div className="sidebar-footer">
-            <span className="footer-brand">AlgoRace</span>
-            <span>React · Spring Boot · 60 FPS</span>
-          </div>
         </div>
       </aside>
     </>

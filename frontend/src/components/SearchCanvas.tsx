@@ -13,15 +13,15 @@ import type { SimulationFrame } from '../models/types';
 import { getCanvasScale } from '../utils/canvasScale';
 
 const COLORS = {
-  bgDark: '#0b0b1e',
-  bgLight: '#f2f7ff',
+  bgDark: '#0e1015',
+  bgLight: '#faf9f6',
   gridDark: 'rgba(255, 255, 255, 0.03)',
-  gridLight: 'rgba(0, 101, 145, 0.08)',
+  gridLight: 'rgba(20, 21, 24, 0.06)',
   barDark: '#4f46e5',
-  barLight: '#6366f1',
+  barLight: '#4f46e5',
   visit: '#7c3aed',
   current: '#ff9e00',
-  found: '#00f5d4',
+  found: '#10b981',
 };
 
 interface SearchCanvasProps {
@@ -194,13 +194,13 @@ export const SearchCanvas = memo(function SearchCanvas({
 
       // Value label
       if (barW >= 8 || n <= 45) {
-        ctx.fillStyle = isGlow
+        ctx.fillStyle = isLight
+          ? '#141518'
+          : isGlow
           ? '#ffffff'
-          : isLight
-          ? '#1e293b'
-          : 'rgba(243, 244, 246, 0.85)';
+          : 'rgba(243, 244, 246, 0.88)';
         const fontSize = barW < 12 ? 8 : 10;
-        ctx.font = `${fontSize}px "JetBrains Mono", monospace`;
+        ctx.font = `${isGlow ? '700 ' : ''}${fontSize}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.fillText(String(value), x + barW / 2, Math.max(10, y - 4));
       }

@@ -64,83 +64,81 @@ export function Controls({
   }
 
   return (
-    <div className="control-strip flex-wrap">
+    <div className="control-strip">
       <div className="control-group">
         <motion.button 
           className="btn primary" 
           onClick={handleStart} 
           disabled={disabled} 
           aria-label={startLabel}
-          whileHover={disabled ? undefined : { scale: 1.03, transition: { type: 'spring', stiffness: 400, damping: 22 } }}
-          whileTap={disabled ? undefined : { scale: 0.96 }}
+          whileTap={disabled ? undefined : { scale: 0.97 }}
         >
-          <PlayCircle size={16} strokeWidth={2.2} /> {startLabel}
+          <PlayCircle size={15} strokeWidth={2} /> {startLabel}
         </motion.button>
         <motion.button 
           className="btn ghost" 
           onClick={handleToggle} 
           disabled={disabled} 
           aria-label={playing ? 'Pause' : 'Resume'}
-          whileHover={disabled ? undefined : { scale: 1.03, transition: { type: 'spring', stiffness: 400, damping: 22 } }}
-          whileTap={disabled ? undefined : { scale: 0.96 }}
+          whileTap={disabled ? undefined : { scale: 0.97 }}
         >
-          {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} strokeWidth={2.4} />} {playing ? 'Pause' : 'Resume'}
+          {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} strokeWidth={2.2} />} {playing ? 'Pause' : 'Resume'}
         </motion.button>
         <motion.button 
           className="btn secondary" 
           onClick={handleReset} 
           disabled={disabled} 
           aria-label={resetLabel}
-          whileHover={disabled ? undefined : { scale: 1.03, transition: { type: 'spring', stiffness: 400, damping: 22 } }}
-          whileTap={disabled ? undefined : { scale: 0.96 }}
+          whileTap={disabled ? undefined : { scale: 0.97 }}
         >
-          {resetLabel.includes('Random') ? <Shuffle size={16} strokeWidth={2} /> : <RotateCcw size={16} strokeWidth={2.2} />} {resetLabel}
+          {resetLabel.includes('Random') ? <Shuffle size={15} strokeWidth={2} /> : <RotateCcw size={15} strokeWidth={2} />} {resetLabel}
         </motion.button>
       </div>
 
       {maxFrames > 0 && (
-        <div className="control-group step-group">
-          <motion.button 
-            className="btn icon-btn" 
-            onClick={handleStepBack} 
-            disabled={disabled || frameIndex <= 0} 
-            title="Step Backward" 
-            aria-label="Step Backward"
-            whileHover={disabled || frameIndex <= 0 ? undefined : { scale: 1.08 }}
-            whileTap={disabled || frameIndex <= 0 ? undefined : { scale: 0.92 }}
-          >
-            <SkipBack size={15} strokeWidth={2} />
-          </motion.button>
-          <motion.button 
-            className="btn icon-btn" 
-            onClick={handleStepForward} 
-            disabled={disabled || frameIndex >= maxFrames - 1} 
-            title="Step Forward" 
-            aria-label="Step Forward"
-            whileHover={disabled || frameIndex >= maxFrames - 1 ? undefined : { scale: 1.08 }}
-            whileTap={disabled || frameIndex >= maxFrames - 1 ? undefined : { scale: 0.92 }}
-          >
-            <SkipForward size={15} strokeWidth={2} />
-          </motion.button>
-          {onSeek && (
-            <div className="timeline-container">
-              <input
-                type="range"
-                min="0"
-                max={Math.max(0, maxFrames - 1)}
-                value={frameIndex}
-                onChange={(e) => onSeek(Number(e.target.value))}
-                className="timeline-slider"
-                disabled={disabled}
-                aria-label="Timeline"
-                style={{ background: `linear-gradient(to right, #fc6d26 ${timelinePercent}%, rgba(252, 109, 38, 0.2) ${timelinePercent}%)` }}
-              />
-              <span className="frame-counter">
-                {frameIndex + 1} / {maxFrames}
-              </span>
-            </div>
-          )}
-        </div>
+        <>
+          <div className="control-strip-divider" aria-hidden="true" />
+          <div className="control-group step-group">
+            <motion.button 
+              className="btn icon-btn" 
+              onClick={handleStepBack} 
+              disabled={disabled || frameIndex <= 0} 
+              title="Step Backward" 
+              aria-label="Step Backward"
+              whileTap={disabled || frameIndex <= 0 ? undefined : { scale: 0.94 }}
+            >
+              <SkipBack size={14} strokeWidth={2} />
+            </motion.button>
+            <motion.button 
+              className="btn icon-btn" 
+              onClick={handleStepForward} 
+              disabled={disabled || frameIndex >= maxFrames - 1} 
+              title="Step Forward" 
+              aria-label="Step Forward"
+              whileTap={disabled || frameIndex >= maxFrames - 1 ? undefined : { scale: 0.94 }}
+            >
+              <SkipForward size={14} strokeWidth={2} />
+            </motion.button>
+            {onSeek && (
+              <div className="timeline-container">
+                <input
+                  type="range"
+                  min="0"
+                  max={Math.max(0, maxFrames - 1)}
+                  value={frameIndex}
+                  onChange={(e) => onSeek(Number(e.target.value))}
+                  className="timeline-slider"
+                  disabled={disabled}
+                  aria-label="Timeline"
+                  style={{ background: `linear-gradient(to right, var(--color-accent-primary) ${timelinePercent}%, var(--color-border-strong) ${timelinePercent}%)` }}
+                />
+                <span className="frame-counter tabular-nums">
+                  {frameIndex + 1} / {maxFrames}
+                </span>
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       <label className="speed-control">
@@ -153,9 +151,9 @@ export function Controls({
           onChange={(event) => onSpeedChange(Number(event.target.value))}
           className="speed-slider"
           aria-label="Playback Speed"
-          style={{ background: `linear-gradient(to right, #fc6d26 ${speedPercent}%, rgba(252, 109, 38, 0.2) ${speedPercent}%)` }}
+          style={{ background: `linear-gradient(to right, var(--color-accent-primary) ${speedPercent}%, var(--color-border-strong) ${speedPercent}%)` }}
         />
-        <span className="speed-value">{speed}x</span>
+        <span className="speed-value tabular-nums">{speed}x</span>
       </label>
     </div>
   );
