@@ -16,6 +16,8 @@ export interface PseudocodeViewerProps {
   onToggleCollapse?: () => void;
   className?: string;
   readOnly?: boolean;
+  hideCollapse?: boolean;
+  headerLabel?: string;
 }
 
 export function PseudocodeViewer(props: PseudocodeViewerProps) {
@@ -30,6 +32,8 @@ export function PseudocodeViewer(props: PseudocodeViewerProps) {
       onToggleCollapse={props.onToggleCollapse}
       className={props.className}
       readOnly={props.readOnly}
+      hideCollapse={props.hideCollapse}
+      headerLabel={props.headerLabel}
     />
   );
 }

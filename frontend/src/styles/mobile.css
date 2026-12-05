@@ -118,7 +118,7 @@
   }
 
   .chart-fill,
-  .legend-color-box,
+  .legend-swatch,
   .nav-item-glow,
   .btn,
   .cv-lang-btn {
@@ -848,7 +848,7 @@
     gap: 10px !important;
   }
 
-  .perf-comparison-header > span {
+  .perf-title-block .section-title {
     font-size: 1.15rem !important;
   }
 
@@ -862,10 +862,9 @@
   .csv-export-btn {
     flex: 1 1 0 !important;
     min-width: 0 !important;
-    padding: 9px 8px !important;
+    padding: 0 8px !important;
     font-size: 0.76rem !important;
     justify-content: center !important;
-    border-radius: 7px !important;
   }
 
   .snapshot-export-btn span,
@@ -875,23 +874,13 @@
     white-space: nowrap;
   }
 
-  .perf-grid {
+  .perf-charts-grid {
     grid-template-columns: 1fr !important;
-    gap: 18px !important;
+    gap: 12px !important;
   }
 
-  .pathfinding-metrics-grid,
-  .searching-metrics-grid {
-    grid-template-columns: 1fr !important;
-    gap: 8px !important;
-  }
-
-  .lane-perf-row {
-    padding: 10px 12px !important;
-  }
-
-  .ranking-item {
-    padding: 9px 12px !important;
+  .perf-chart-card {
+    padding: 12px !important;
   }
 
   /* Pathfinding Control Suite */

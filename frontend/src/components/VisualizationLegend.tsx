@@ -1,8 +1,12 @@
 interface LegendItem {
   name: string;
   color: string;
-  gradient?: string;
   desc: string;
+}
+
+interface LegendGroup {
+  title: string;
+  items: LegendItem[];
 }
 
 interface VisualizationLegendProps {
@@ -10,226 +14,197 @@ interface VisualizationLegendProps {
 }
 
 export function VisualizationLegend({ type }: VisualizationLegendProps) {
-  const legendItems: Record<'sorting' | 'searching' | 'pathfinding' | 'dp' | 'trees', LegendItem[]> = {
+  const flatLegends: Record<'sorting' | 'searching' | 'dp' | 'trees', LegendItem[]> = {
     sorting: [
       {
         name: 'Unprocessed',
         color: '#4f46e5',
-        gradient: 'linear-gradient(135deg, #818cf8, #4f46e5)',
-        desc: 'Elements in the array that are not yet sorted or active.'
+        desc: 'Array bars waiting to be partitioned or compared.',
       },
       {
-        name: 'Comparing',
+        name: 'Comparing / Active',
         color: '#f59e0b',
-        gradient: 'linear-gradient(135deg, #fbbf24, #d97706)',
-        desc: 'The elements currently being compared or analyzed.'
+        desc: 'Elements currently under comparison or swap.',
       },
       {
         name: 'Sorted',
         color: '#10b981',
-        gradient: 'linear-gradient(135deg, #34d399, #059669)',
-        desc: 'Elements in their final, correct sorted position.'
+        desc: 'Elements locked into their final sorted indices.',
       },
       {
         name: 'Pivot Element',
-        color: '#d946ef',
-        gradient: 'linear-gradient(135deg, #f472b6, #db2777)',
-        desc: 'The pivot value used in Quick Sort partition operations.'
+        color: '#db2777',
+        desc: 'Active pivot reference during Quick Sort partitions.',
       },
       {
         name: 'Heap Boundary',
         color: '#f97316',
-        gradient: 'linear-gradient(135deg, #fb923c, #ea580c)',
-        desc: 'Divider between the max-heap area and the sorted portion in Heap Sort.'
+        desc: 'Divider between binary heap region and sorted suffix.',
       },
       {
-        name: 'Merge Active',
-        color: '#06b6d4',
-        gradient: 'linear-gradient(135deg, #22d3ee, #0891b2)',
-        desc: 'The active range of sub-arrays being merged in Merge Sort.'
-      }
+        name: 'Merge Range',
+        color: '#0284c7',
+        desc: 'Subarray slice currently merging in Merge Sort.',
+      },
     ],
     searching: [
       {
-        name: 'Unvisited',
+        name: 'Candidate Range',
         color: '#4f46e5',
-        gradient: 'linear-gradient(135deg, #818cf8, #4f46e5)',
-        desc: 'Elements in the array that have not been inspected.'
+        desc: 'Indices within the active search window.',
       },
       {
-        name: 'Current Index',
+        name: 'Current Probe',
         color: '#f59e0b',
-        gradient: 'linear-gradient(135deg, #fbbf24, #d97706)',
-        desc: 'The current index being compared with the target value.'
+        desc: 'Element currently tested against the search key.',
       },
       {
         name: 'Target Found',
         color: '#10b981',
-        gradient: 'linear-gradient(135deg, #34d399, #059669)',
-        desc: 'The target element located successfully in the collection.'
+        desc: 'Exact array index where the search key matched.',
       },
       {
-        name: 'Eliminated Range',
-        color: '#1e293b',
-        gradient: 'linear-gradient(135deg, #334155, #1e293b)',
-        desc: 'Indices ruled out by the algorithm (e.g. faded elements outside low/high bounds).'
+        name: 'Pruned Range',
+        color: '#334155',
+        desc: 'Indices discarded outside current low/high bounds.',
       },
-      {
-        name: 'Active Search Area',
-        color: '#4f46e5',
-        gradient: 'linear-gradient(135deg, #818cf8, #4f46e5)',
-        desc: 'The remaining candidate range containing potential matches.'
-      }
-    ],
-    pathfinding: [
-      {
-        name: 'Unvisited Node',
-        color: '#0f172a',
-        desc: 'Open grid cells available for traversals.'
-      },
-      {
-        name: 'Visited Node',
-        color: '#312e81',
-        desc: 'Nodes that have been explored by the pathfinding algorithm.'
-      },
-      {
-        name: 'Frontier Node',
-        color: '#4c1d95',
-        desc: 'Nodes discovered and placed in the queue but not yet fully expanded.'
-      },
-      {
-        name: 'Current Node',
-        color: '#a78bfa',
-        desc: 'The active coordinate being inspected at the current step.'
-      },
-      {
-        name: 'Path Found',
-        color: '#fbbf24',
-        desc: 'The final optimized shortest path connecting start to end.'
-      },
-      {
-        name: 'Wall / Obstacle',
-        color: '#1e293b',
-        desc: 'Impassable barriers that algorithms must bypass.'
-      },
-      {
-        name: 'Start Node',
-        color: '#10b981',
-        desc: 'The entry node/source where the path begins.'
-      },
-      {
-        name: 'Goal Node',
-        color: '#ef4444',
-        desc: 'The exit node/destination target where the path ends.'
-      },
-      {
-        name: 'Mud (3x Cost)',
-        color: '#78350f',
-        desc: 'Weighted terrain adding 3x cost penalty.'
-      },
-      {
-        name: 'Water (5x Cost)',
-        color: '#0284c7',
-        desc: 'Weighted terrain adding 5x cost penalty.'
-      },
-      {
-        name: 'Forest (8x Cost)',
-        color: '#15803d',
-        desc: 'Weighted terrain adding 8x cost penalty.'
-      },
-      {
-        name: 'Mountain (15x Cost)',
-        color: '#475569',
-        desc: 'High weight terrain adding 15x cost penalty.'
-      }
     ],
     dp: [
       {
-        name: 'Active Cell',
+        name: 'Active State',
         color: '#f59e0b',
-        gradient: 'linear-gradient(135deg, #fbbf24, #d97706)',
-        desc: 'The current subproblem cell being evaluated in the matrix.'
+        desc: 'Current subproblem cell being evaluated in the DP table.',
       },
       {
-        name: 'Source Subproblems',
+        name: 'Dependencies',
         color: '#3b82f6',
-        gradient: 'linear-gradient(135deg, #60a5fa, #2563eb)',
-        desc: 'Subproblem values referenced to calculate the active cell.'
+        desc: 'Prior table states read to compute the current transition.',
       },
       {
-        name: 'Optimal Choice Path',
+        name: 'Optimal Path',
         color: '#10b981',
-        gradient: 'linear-gradient(135deg, #34d399, #059669)',
-        desc: 'Cells backtracked to reconstruct the optimal item selection or string alignment.'
+        desc: 'Backtracked choices reconstructing the optimal solution.',
       },
       {
-        name: 'Computed State',
+        name: 'Memoized Cell',
         color: '#6366f1',
-        gradient: 'linear-gradient(135deg, #818cf8, #4f46e5)',
-        desc: 'Previously calculated DP state stored in the memoization table.'
-      }
+        desc: 'Completed DP states cached for constant-time lookup.',
+      },
     ],
     trees: [
       {
         name: 'Standard Node',
-        color: '#1e293b',
-        gradient: 'linear-gradient(135deg, #334155, #1e293b)',
-        desc: 'Unvisited binary search tree node in the hierarchy.'
+        color: '#334155',
+        desc: 'Unvisited binary search tree vertex.',
       },
       {
-        name: 'Active / Visited Node',
+        name: 'Active / Visited',
         color: '#f59e0b',
-        gradient: 'linear-gradient(135deg, #fbbf24, #d97706)',
-        desc: 'Node currently being inspected, searched, or traversed.'
+        desc: 'Node currently inspected during traversal or rotation.',
       },
       {
-        name: 'Search Highlight',
+        name: 'Search Path',
         color: '#2563eb',
-        gradient: 'linear-gradient(135deg, #60a5fa, #2563eb)',
-        desc: 'Node along the active search comparison path.'
+        desc: 'Ancestor trail traversed toward the queried key.',
       },
       {
-        name: 'Red Node / Link',
+        name: 'Red Link / Node',
         color: '#ef4444',
-        gradient: 'linear-gradient(135deg, #f87171, #dc2626)',
-        desc: 'Red link in Red-Black Tree maintaining height balance.'
+        desc: 'Red-Black tree node carrying a red color invariant.',
       },
       {
-        name: 'Black Node / Link',
+        name: 'Black Link / Node',
         color: '#0f172a',
-        gradient: 'linear-gradient(135deg, #1e293b, #0f172a)',
-        desc: 'Black node in Red-Black Tree satisfying black-height invariants.'
+        desc: 'Black-colored node enforcing equal black-height paths.',
       },
       {
-        name: 'Balance Factor (AVL)',
+        name: 'Balance Factor',
         color: '#10b981',
-        desc: 'Height difference tag (lH - rH) evaluated at each AVL node.'
-      }
-    ]
+        desc: 'AVL subtree height delta (left - right) checked per step.',
+      },
+    ],
   };
 
-  const currentItems = legendItems[type];
+  const pathfindingGroups: LegendGroup[] = [
+    {
+      title: 'Traversal States',
+      items: [
+        { name: 'Unvisited Cell', color: '#181b22', desc: 'Open traversable grid cell.' },
+        { name: 'Visited Node', color: '#312e81', desc: 'Popped and fully expanded coordinate.' },
+        { name: 'Frontier Queue', color: '#6d28d9', desc: 'Discovered node queued for expansion.' },
+        { name: 'Active Coordinate', color: '#e04f16', desc: 'Current vertex under inspection.' },
+      ],
+    },
+    {
+      title: 'Endpoints & Solution',
+      items: [
+        { name: 'Start Origin', color: '#10b981', desc: 'Initial search origin coordinate.' },
+        { name: 'Target Goal', color: '#ef4444', desc: 'Destination coordinate.' },
+        { name: 'Wall Obstacle', color: '#334155', desc: 'Blocked cell excluded from traversal.' },
+        { name: 'Shortest Path', color: '#f59e0b', desc: 'Reconstructed route from Start to Target.' },
+      ],
+    },
+    {
+      title: 'Terrain Weights',
+      items: [
+        { name: 'Mud (3x Cost)', color: '#92400e', desc: 'Soft terrain imposing 3x movement penalty.' },
+        { name: 'Water (5x Cost)', color: '#0284c7', desc: 'Shallow water imposing 5x cost penalty.' },
+        { name: 'Forest (8x Cost)', color: '#15803d', desc: 'Dense canopy imposing 8x cost penalty.' },
+        { name: 'Mountain (15x Cost)', color: '#64748b', desc: 'Steep elevation imposing 15x cost penalty.' },
+      ],
+    },
+  ];
 
   return (
     <section className="panel compact legend-panel">
-      <div className="section-title">Understanding the Visualization</div>
-      <div className="legend-grid">
-        {currentItems.map((item) => (
-          <div className="legend-item" key={item.name}>
-            <div 
-              className="legend-color-box" 
-              style={{ 
-                background: item.gradient || item.color,
-                border: item.color === '#0f172a' ? '1px solid rgba(255,255,255,0.1)' : 'none'
-              }} 
-            />
-            <div className="legend-details">
-              <span className="legend-name">{item.name}</span>
-              <span className="legend-desc">{item.desc}</span>
-            </div>
-          </div>
-        ))}
+      <div className="legend-header">
+        <div className="section-title">Understanding the Visualization</div>
       </div>
+
+      {type === 'pathfinding' ? (
+        <div className="legend-categories-grid">
+          {pathfindingGroups.map((group) => (
+            <div className="legend-group-col" key={group.title}>
+              <div className="legend-group-title">{group.title}</div>
+              <div className="legend-group-rows">
+                {group.items.map((item) => (
+                  <div className="legend-row-item" key={item.name}>
+                    <span
+                      className="legend-swatch"
+                      style={{ backgroundColor: item.color }}
+                      aria-hidden="true"
+                    />
+                    <div className="legend-details">
+                      <span className="legend-name">{item.name}</span>
+                      <span className="legend-desc">{item.desc}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div
+          className={`legend-spec-grid ${
+            flatLegends[type].length === 4 ? 'legend-spec-grid--two' : ''
+          }`}
+        >
+          {flatLegends[type].map((item) => (
+            <div className="legend-row-item legend-row-item--cell" key={item.name}>
+              <span
+                className="legend-swatch"
+                style={{ backgroundColor: item.color }}
+                aria-hidden="true"
+              />
+              <div className="legend-details">
+                <span className="legend-name">{item.name}</span>
+                <span className="legend-desc">{item.desc}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

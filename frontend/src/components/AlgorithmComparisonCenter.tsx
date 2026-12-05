@@ -16,44 +16,20 @@ interface AlgorithmComparisonCenterProps {
   maxFrames?: number;
 }
 
+type CenterViewMode = 'dossier' | 'matrix';
+
 export function AlgorithmComparisonCenter({
   algorithms,
   type,
   catalog,
   activeFrames,
-  prevFrames,
-  maxFrames,
 }: AlgorithmComparisonCenterProps) {
   const [active, setActive] = useState(0);
-  const alg = algorithms[active] ?? algorithms[0] ?? '';
+  const [viewMode, setViewMode] = useState<CenterViewMode>('dossier');
+
+  const safeIndex = Math.min(active, Math.max(0, algorithms.length - 1));
+  const alg = algorithms[safeIndex] ?? algorithms[0] ?? '';
   const info = catalog?.complexity?.[alg];
-  const currentFrame = activeFrames?.[alg] ?? null;
-  const prevFrame = prevFrames?.[alg] ?? null;
-
-  const meta =
-    type === 'sorting'
-      ? getSortingMeta(alg)
-      : type === 'searching'
-      ? getSearchingMeta(alg)
-      : getPathfindingMeta(alg);
-
-  // Build strengths / weaknesses rows depending on type
-  let strengthText = '';
-  let weaknessText = '';
-
-  if (type === 'sorting') {
-    const m = meta as ReturnType<typeof getSortingMeta>;
-    strengthText = `${m.stable ? 'Stable sort (preserves relative order of equal elements).' : 'Unstable sort.'} ${m.inPlace ? 'In-place — uses O(1) extra memory.' : 'Not in-place — requires additional memory.'}`;
-    weaknessText = `Best: ${info?.best ?? '—'} · Avg: ${info?.average ?? '—'} · Worst: ${info?.worst ?? '—'} · Space: ${info?.space ?? '—'}`;
-  } else if (type === 'searching') {
-    const m = meta as ReturnType<typeof getSearchingMeta>;
-    strengthText = m.strengths;
-    weaknessText = m.weaknesses;
-  } else {
-    const m = meta as ReturnType<typeof getPathfindingMeta>;
-    strengthText = m.advantage;
-    weaknessText = m.limitation;
-  }
 
   const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
     if (e.key === 'ArrowRight') {
@@ -65,71 +41,333 @@ export function AlgorithmComparisonCenter({
     }
   };
 
-  return (
-    <section className="panel compact algo-comparison-center">
-      {/* Header */}
-      <div className="cmp-header" style={{ padding: '20px 24px 16px 24px' }}>
-        <div className="section-title">Algorithm Comparison Center</div>
-        <div className="cmp-subtitle">Multi-Language Code &amp; Algorithm Deep-Dive</div>
-      </div>
-
-      <div className="algo-tab-section" style={{ padding: '0 24px 24px 24px' }}>
-        {/* Tab strip */}
-        <div className="algo-tab-strip" role="tablist" aria-label="Algorithm Deep Dive Tabs">
-          {algorithms.map((name, i) => (
-            <button
-              key={name}
-              role="tab"
-              id={`algo-tab-${i}`}
-              aria-controls={`algo-tabpanel-${i}`}
-              aria-selected={i === active}
-              tabIndex={i === active ? 0 : -1}
-              className={`algo-tab-btn ${i === active ? 'algo-tab-btn--active' : ''}`}
-              onClick={() => setActive(i)}
-              onKeyDown={(e) => handleKeyDown(e, i)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-
-        {/* Tab content */}
-        <div
-          id={`algo-tabpanel-${active}`}
-          role="tabpanel"
-          aria-labelledby={`algo-tab-${active}`}
-          className="algo-tab-content"
-          style={{ marginTop: '16px' }}
-        >
-          {/* Theory paragraph */}
-          <p className="algo-theory-text" style={{ fontSize: '0.98rem', lineHeight: 1.6 }}>
-            {info?.theory ?? 'Select an algorithm to view its explanation.'}
-          </p>
-
-          {/* Strengths / Weaknesses row */}
-          <div className="algo-sw-grid" style={{ marginTop: '16px' }}>
-            <div className="algo-sw-card algo-sw-card--strength">
-              <span className="algo-sw-label">✓ Strengths</span>
-              <p>{strengthText}</p>
-            </div>
-            <div className="algo-sw-card algo-sw-card--weakness">
-              <span className="algo-sw-label">✗ Weaknesses</span>
-              <p>{weaknessText}</p>
+  const renderPropertiesStrip = () => {
+    if (type === 'sorting') {
+      const m = getSortingMeta(alg);
+      return (
+        <div className="algo-properties-grid">
+          <div className="algo-prop-col">
+            <span className="algo-prop-heading">Invariants</span>
+            <div className="algo-prop-badges">
+              <span className={`algo-prop-tag ${m.stable ? 'is-positive' : ''}`}>
+                {m.stable ? 'Stable' : 'Unstable'}
+              </span>
+              <span className={`algo-prop-tag ${m.inPlace ? 'is-positive' : ''}`}>
+                {m.inPlace ? 'In-Place · O(1)' : 'Auxiliary Buffer'}
+              </span>
             </div>
           </div>
+          <div className="algo-prop-col">
+            <span className="algo-prop-heading">Primary Domain</span>
+            <p className="algo-prop-text">{m.useCase}</p>
+          </div>
+          <div className="algo-prop-col">
+            <span className="algo-prop-heading">Memory &amp; Order Behavior</span>
+            <p className="algo-prop-text">
+              {m.stable ? 'Preserves equal-key ordering.' : 'May reorder equal keys.'}{' '}
+              {m.inPlace ? 'Mutates array in place.' : 'Requires auxiliary working storage.'}
+            </p>
+          </div>
+        </div>
+      );
+    }
 
-          {/* Clean Multi-Language Reference Code Panel */}
-          {info?.pseudocode && (
-            <div style={{ marginTop: '20px' }}>
-              <PseudocodeViewer
-                algorithmName={alg}
-                pseudocode={info.pseudocode}
-                readOnly={true}
-              />
-            </div>
-          )}
+    if (type === 'searching') {
+      const m = getSearchingMeta(alg);
+      return (
+        <div className="algo-properties-grid">
+          <div className="algo-prop-col">
+            <span className="algo-prop-heading">Precondition</span>
+            <p className="algo-prop-text">{m.requirements}</p>
+          </div>
+          <div className="algo-prop-col">
+            <span className="algo-prop-heading">Advantage</span>
+            <p className="algo-prop-text">{m.strengths}</p>
+          </div>
+          <div className="algo-prop-col">
+            <span className="algo-prop-heading">Trade-Off</span>
+            <p className="algo-prop-text">{m.weaknesses}</p>
+          </div>
+        </div>
+      );
+    }
+
+    const m = getPathfindingMeta(alg);
+    return (
+      <div className="algo-properties-grid">
+        <div className="algo-prop-col">
+          <span className="algo-prop-heading">Guarantees</span>
+          <div className="algo-prop-badges">
+            <span className={`algo-prop-tag ${m.complete ? 'is-positive' : ''}`}>
+              {m.complete ? 'Complete' : 'Incomplete'}
+            </span>
+            <span className={`algo-prop-tag ${m.optimal ? 'is-positive' : ''}`}>
+              {m.optimal ? 'Optimal' : 'Suboptimal'}
+            </span>
+            <span className={`algo-prop-tag ${m.weighted ? 'is-positive' : ''}`}>
+              {m.weighted ? 'Weighted' : 'Unweighted'}
+            </span>
+          </div>
+          <p className="algo-prop-sub">{m.bestFor}</p>
+        </div>
+        <div className="algo-prop-col">
+          <span className="algo-prop-heading">Advantage</span>
+          <p className="algo-prop-text">{m.advantage}</p>
+        </div>
+        <div className="algo-prop-col">
+          <span className="algo-prop-heading">Trade-Off</span>
+          <p className="algo-prop-text">{m.limitation}</p>
         </div>
       </div>
+    );
+  };
+
+  return (
+    <section className="panel compact algo-comparison-center">
+      {/* Header Row: Title Left, View Mode Switch Right */}
+      <div className="cmp-header">
+        <div className="section-title">Algorithm Comparison Center</div>
+
+        <div className="perf-segmented" role="tablist" aria-label="Comparison center view mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'dossier'}
+            className={`perf-seg-btn ${viewMode === 'dossier' ? 'active' : ''}`}
+            onClick={() => setViewMode('dossier')}
+          >
+            Deep Dive
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'matrix'}
+            className={`perf-seg-btn ${viewMode === 'matrix' ? 'active' : ''}`}
+            onClick={() => setViewMode('matrix')}
+          >
+            Catalog Matrix
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'matrix' ? (
+        <div className="complexity-table-wrapper cmp-matrix-wrap">
+          <table className="complexity-comparison-table cmp-catalog-table">
+            <thead>
+              {type === 'sorting' ? (
+                <tr>
+                  <th>Algorithm</th>
+                  <th>Best</th>
+                  <th>Average</th>
+                  <th>Worst</th>
+                  <th>Space</th>
+                  <th>Stable</th>
+                  <th>In-Place</th>
+                  <th>Best Domain</th>
+                </tr>
+              ) : type === 'searching' ? (
+                <tr>
+                  <th>Algorithm</th>
+                  <th>Best</th>
+                  <th>Average</th>
+                  <th>Worst</th>
+                  <th>Space</th>
+                  <th>Precondition</th>
+                  <th>Primary Advantage</th>
+                </tr>
+              ) : (
+                <tr>
+                  <th>Algorithm</th>
+                  <th>Time Bound</th>
+                  <th>Space</th>
+                  <th>Complete</th>
+                  <th>Optimal</th>
+                  <th>Weighted</th>
+                  <th>Best Domain</th>
+                </tr>
+              )}
+            </thead>
+            <tbody>
+              {algorithms.map((name, idx) => {
+                const c = catalog?.complexity?.[name];
+                const isRacing = Boolean(activeFrames?.[name]);
+                const isSelected = idx === safeIndex;
+
+                return (
+                  <tr
+                    key={`cat-${name}`}
+                    className={`cmp-catalog-row ${isSelected ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      setActive(idx);
+                      setViewMode('dossier');
+                    }}
+                    title={`Inspect ${name} specification and code`}
+                  >
+                    <td>
+                      <span className="matrix-algo-cell">
+                        {isRacing && (
+                          <span
+                            className="algo-racing-dot"
+                            title="Active in current race lanes"
+                          />
+                        )}
+                        <span className="matrix-algo-name">{name}</span>
+                      </span>
+                    </td>
+
+                    {type === 'sorting' && (() => {
+                      const m = getSortingMeta(name);
+                      return (
+                        <>
+                          <td><code className="complexity-code">{c?.best ?? '—'}</code></td>
+                          <td><code className="complexity-code">{c?.average ?? '—'}</code></td>
+                          <td><code className="complexity-code">{c?.worst ?? '—'}</code></td>
+                          <td><code className="complexity-code">{c?.space ?? '—'}</code></td>
+                          <td>
+                            <span className={`table-outcome ${m.stable ? 'table-outcome--good' : ''}`}>
+                              {m.stable ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`table-outcome ${m.inPlace ? 'table-outcome--good' : ''}`}>
+                              {m.inPlace ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td className="cmp-domain-cell">{m.useCase}</td>
+                        </>
+                      );
+                    })()}
+
+                    {type === 'searching' && (() => {
+                      const m = getSearchingMeta(name);
+                      return (
+                        <>
+                          <td><code className="complexity-code">{c?.best ?? '—'}</code></td>
+                          <td><code className="complexity-code">{c?.average ?? '—'}</code></td>
+                          <td><code className="complexity-code">{c?.worst ?? '—'}</code></td>
+                          <td><code className="complexity-code">{c?.space ?? '—'}</code></td>
+                          <td className="cmp-domain-cell">{m.requirements}</td>
+                          <td className="cmp-domain-cell">{m.strengths}</td>
+                        </>
+                      );
+                    })()}
+
+                    {type === 'pathfinding' && (() => {
+                      const m = getPathfindingMeta(name);
+                      return (
+                        <>
+                          <td>
+                            <code className="complexity-code">
+                              {c?.average || c?.worst || '—'}
+                            </code>
+                          </td>
+                          <td><code className="complexity-code">{c?.space ?? '—'}</code></td>
+                          <td>
+                            <span className={`table-outcome ${m.complete ? 'table-outcome--good' : ''}`}>
+                              {m.complete ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`table-outcome ${m.optimal ? 'table-outcome--good' : ''}`}>
+                              {m.optimal ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`table-outcome ${m.weighted ? 'table-outcome--good' : ''}`}>
+                              {m.weighted ? 'Yes' : 'No'}
+                            </span>
+                          </td>
+                          <td className="cmp-domain-cell">{m.bestFor}</td>
+                        </>
+                      );
+                    })()}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="algo-tab-section">
+          {/* Underline Navigation Tab Bar */}
+          <div className="algo-tab-strip" role="tablist" aria-label="Algorithm Deep Dive Tabs">
+            {algorithms.map((name, i) => {
+              const isRacing = Boolean(activeFrames?.[name]);
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  id={`algo-tab-${i}`}
+                  aria-controls={`algo-tabpanel-${i}`}
+                  aria-selected={i === safeIndex}
+                  tabIndex={i === safeIndex ? 0 : -1}
+                  className={`algo-tab-btn ${i === safeIndex ? 'algo-tab-btn--active' : ''}`}
+                  onClick={() => setActive(i)}
+                  onKeyDown={(e) => handleKeyDown(e, i)}
+                >
+                  {isRacing && (
+                    <span className="algo-racing-dot" title="Active in current race lanes" />
+                  )}
+                  <span>{name}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Horizontal Specification Sheet + Full-Width Reference Implementation */}
+          <div
+            id={`algo-tabpanel-${safeIndex}`}
+            role="tabpanel"
+            aria-labelledby={`algo-tab-${safeIndex}`}
+            className="algo-dossier-stack"
+          >
+            <div className="algo-spec-band">
+              <div className="algo-spec-header">
+                <div className="algo-spec-intro">
+                  <h4 className="algo-spec-name">{alg}</h4>
+                  <p className="algo-theory-text">
+                    {info?.theory ?? 'Select an algorithm to inspect its mechanism.'}
+                  </p>
+                </div>
+
+                <div className="algo-bounds-strip">
+                  <div className="algo-bound-cell">
+                    <span className="algo-bound-label">Best</span>
+                    <code className="algo-bound-val">{info?.best ?? '—'}</code>
+                  </div>
+                  <div className="algo-bound-cell">
+                    <span className="algo-bound-label">Average</span>
+                    <code className="algo-bound-val">{info?.average ?? '—'}</code>
+                  </div>
+                  <div className="algo-bound-cell">
+                    <span className="algo-bound-label">Worst</span>
+                    <code className="algo-bound-val">{info?.worst ?? '—'}</code>
+                  </div>
+                  <div className="algo-bound-cell">
+                    <span className="algo-bound-label">Space</span>
+                    <code className="algo-bound-val">{info?.space ?? '—'}</code>
+                  </div>
+                </div>
+              </div>
+
+              {renderPropertiesStrip()}
+            </div>
+
+            {info?.pseudocode && (
+              <div className="algo-code-full">
+                <PseudocodeViewer
+                  algorithmName={alg}
+                  pseudocode={info.pseudocode}
+                  readOnly={true}
+                  hideCollapse={true}
+                  headerLabel="Reference Implementation"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

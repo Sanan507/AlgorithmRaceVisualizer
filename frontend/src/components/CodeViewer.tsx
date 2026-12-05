@@ -36,6 +36,8 @@ export interface CodeViewerProps {
   className?: string;
   fallbackPseudocode?: string;
   readOnly?: boolean;
+  hideCollapse?: boolean;
+  headerLabel?: string;
   language?: SupportedLanguage;
   onLanguageChange?: (lang: SupportedLanguage) => void;
   hideHeader?: boolean;
@@ -51,11 +53,11 @@ interface Token {
    Constants & Metadata
    ═══════════════════════════════════════════════════════════════ */
 
-const LANGUAGES: ReadonlyArray<{ id: SupportedLanguage; label: string; icon: string }> = [
-  { id: 'typescript', label: 'TS', icon: '⬡' },
-  { id: 'java', label: 'Java', icon: '☕' },
-  { id: 'python', label: 'Py', icon: '🐍' },
-  { id: 'cpp', label: 'C++', icon: '⚡' },
+const LANGUAGES: ReadonlyArray<{ id: SupportedLanguage; label: string }> = [
+  { id: 'typescript', label: 'TS' },
+  { id: 'java', label: 'Java' },
+  { id: 'python', label: 'Py' },
+  { id: 'cpp', label: 'C++' },
 ];
 
 /** Maps an operation to a human-friendly label shown in badges and line tags */
@@ -254,6 +256,8 @@ export function CodeViewer({
   className = '',
   fallbackPseudocode = '',
   readOnly = false,
+  hideCollapse = false,
+  headerLabel,
   language: controlledLanguage,
   onLanguageChange,
   hideHeader = false,
@@ -365,21 +369,25 @@ export function CodeViewer({
       {/* ─── Header ──────────────────────────────────────── */}
       {!hideHeader && (
         <div
-          className="cv-header"
-          onClick={toggleCollapse}
-          role="button"
-          tabIndex={0}
-          aria-expanded={!isCollapsed}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleCollapse();
-            }
-          }}
+          className={`cv-header ${hideCollapse ? 'cv-header--static' : ''}`}
+          onClick={hideCollapse ? undefined : toggleCollapse}
+          role={hideCollapse ? undefined : 'button'}
+          tabIndex={hideCollapse ? undefined : 0}
+          aria-expanded={hideCollapse ? undefined : !isCollapsed}
+          onKeyDown={
+            hideCollapse
+              ? undefined
+              : (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleCollapse();
+                  }
+                }
+          }
         >
           <div className="cv-header-left">
             <Code size={15} className="cv-icon" aria-hidden="true" />
-            <span className="cv-title">{algorithmName}</span>
+            <span className="cv-title">{headerLabel ?? algorithmName}</span>
 
             {/* Language Tabs */}
             {!hideTabs && (
@@ -398,7 +406,6 @@ export function CodeViewer({
                     className={`cv-lang-btn ${language === lang.id ? 'cv-lang-btn--active' : ''}`}
                     onClick={() => setLanguage(lang.id)}
                   >
-                    <span className="cv-lang-icon" aria-hidden="true">{lang.icon}</span>
                     {lang.label}
                   </button>
                 ))}
@@ -430,18 +437,20 @@ export function CodeViewer({
             </button>
 
             {/* Collapse/Expand Toggle */}
-            <button
-              type="button"
-              className="cv-action-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleCollapse();
-              }}
-              title={isCollapsed ? 'Expand code view' : 'Collapse code view'}
-              aria-label={isCollapsed ? 'Expand code' : 'Collapse code'}
-            >
-              {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-            </button>
+            {!hideCollapse && (
+              <button
+                type="button"
+                className="cv-action-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleCollapse();
+                }}
+                title={isCollapsed ? 'Expand code view' : 'Collapse code view'}
+                aria-label={isCollapsed ? 'Expand code' : 'Collapse code'}
+              >
+                {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+              </button>
+            )}
           </div>
         </div>
       )}
