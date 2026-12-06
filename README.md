@@ -13,7 +13,7 @@
 
 *A full-stack interactive computer science workbench designed to benchmark, inspect, and race algorithms head-to-head with microsecond telemetry.*
 
-[**Live Application**](https://algorithm-race-visualizer.vercel.app) • [**API Documentation**](https://algorithmracevisualizer.onrender.com/swagger-ui.html) • [**Quickstart**](#-local-development--setup) • [**Architecture**](docs/ARCHITECTURE.md) • [**Deployment**](docs/DEPLOYMENT.md) • [**Design System**](docs/DESIGN.md) • [**Contributing**](CONTRIBUTING.md) • [**License**](LICENSE)
+[**Live Application**](https://algorithmrace.vercel.app/) • [**API Documentation**](https://algorithmracevisualizer.onrender.com/swagger-ui.html) • [**Quickstart**](#-local-development--setup) • [**Architecture**](docs/ARCHITECTURE.md) • [**Deployment**](docs/DEPLOYMENT.md) • [**Design System**](docs/DESIGN.md) • [**Contributing**](CONTRIBUTING.md) • [**License**](LICENSE)
 
 </div>
 
@@ -142,7 +142,7 @@ Visualize node insertions, searches, balance factors, rotations, and recoloring:
 
 ```html
 <iframe
-  src="https://algorithm-race-visualizer.vercel.app/?page=sorting&embed=true#sorting"
+  src="https://algorithmrace.vercel.app/?page=sorting&embed=true#sorting"
   width="100%"
   height="540"
   frameborder="0"
@@ -233,5 +233,5 @@ mvn test
 - **Email**: [sanansarwar507@gmail.com](mailto:sanansarwar507@gmail.com)
 - **LinkedIn**: [sanan-sarwar](https://www.linkedin.com/in/sanan-sarwar)
 - **GitHub**: [Sanan507](https://github.com/Sanan507)
-- **Live App**: [algorithm-race-visualizer.vercel.app](https://algorithm-race-visualizer.vercel.app)
+- **Live App**: [algorithmrace.vercel.app](https://algorithmrace.vercel.app/)
 - **License**: [AlgoRace Source-Available Non-Commercial License](LICENSE) (All Commercial Rights Reserved)
