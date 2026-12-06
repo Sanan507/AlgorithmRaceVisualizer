@@ -75,6 +75,94 @@ export interface GridDimensions {
   totalCells: number;
 }
 
+export interface CalibratedDomain {
+  min: number;
+  max: number;
+  isZoomed: boolean;
+}
+
+export function niceChartMax(rawMax: number, isFloat = false, floorMin = 4): number {
+  if (!Number.isFinite(rawMax) || rawMax <= 0) return floorMin;
+  const exp = Math.pow(10, Math.floor(Math.log10(rawMax)));
+  const fraction = rawMax / exp;
+  const steps = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  const niceFrac = steps.find((s) => fraction <= s) ?? 10;
+  const val = niceFrac * exp;
+  if (isFloat) {
+    return Math.max(floorMin, Number(val.toPrecision(3)));
+  }
+  return Math.max(floorMin, Math.ceil(val));
+}
+
+export function niceChartMin(rawMin: number, isFloat = false): number {
+  if (!Number.isFinite(rawMin) || rawMin <= 0) return 0;
+  const exp = Math.pow(10, Math.floor(Math.log10(rawMin)));
+  const fraction = rawMin / exp;
+  const steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  let chosen = 0;
+  for (const s of steps) {
+    if (s <= fraction) chosen = s * exp;
+  }
+  return isFloat ? Math.max(0, Number(chosen.toPrecision(3))) : Math.max(0, Math.floor(chosen));
+}
+
+export function computeCalibratedDomain(
+  values: number[],
+  autoScale: boolean,
+  isFloat = false,
+  fixedMax?: number
+): CalibratedDomain {
+  if (fixedMax !== undefined) {
+    return { min: 0, max: fixedMax, isZoomed: false };
+  }
+  const clean = values.filter((v) => Number.isFinite(v) && v >= 0);
+  const floorVal = isFloat ? 0.005 : 4;
+  if (clean.length === 0) {
+    return { min: 0, max: isFloat ? 0.1 : 4, isZoomed: false };
+  }
+  const vMin = Math.min(...clean);
+  const vMax = Math.max(...clean);
+
+  if (vMax <= 0) {
+    return { min: 0, max: isFloat ? 0.1 : 4, isZoomed: false };
+  }
+
+  if (!autoScale) {
+    return {
+      min: 0,
+      max: niceChartMax(vMax, isFloat, floorVal),
+      isZoomed: false,
+    };
+  }
+
+  const minSpan = isFloat ? Math.max(0.002, vMax * 0.15) : Math.max(2, Math.ceil(vMax * 0.12));
+  const rawSpan = Math.max(minSpan, vMax - vMin);
+  const pad = isFloat ? Math.max(0.001, rawSpan * 0.18) : Math.max(1, Math.ceil(rawSpan * 0.18));
+
+  let domainMin = 0;
+  if (vMin > 0) {
+    const candidateMin = Math.max(0, vMin - pad);
+    domainMin = niceChartMin(candidateMin, isFloat);
+    if (domainMin >= vMin) {
+      domainMin = isFloat
+        ? Math.max(0, Number((vMin * 0.85).toPrecision(3)))
+        : Math.max(0, Math.floor(vMin * 0.85));
+    }
+  }
+
+  const domainMax = niceChartMax(
+    vMax + pad,
+    isFloat,
+    domainMin + (isFloat ? 0.002 : 2)
+  );
+
+  return {
+    min: domainMin,
+    max: Math.max(domainMax, vMax + (isFloat ? 0.001 : 1)),
+    isZoomed: domainMin > 0,
+  };
+}
+
 export interface ComparisonInsights {
   badge: 'WINNER' | 'SOLO RUN' | 'NO PATH' | 'NOT FOUND' | 'LEADING' | 'READY';
   leaderName: string;

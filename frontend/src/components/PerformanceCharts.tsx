@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import {
+  computeCalibratedDomain,
   computeParetoFrontier,
   formatDurationMs,
+  niceChartMax,
   type ArenaType,
   type LaneComparisonMetrics,
   type LaneTrajectorySeries,
@@ -20,74 +22,12 @@ interface PerformanceChartsProps {
 type TrajectoryChannel = 'primary' | 'secondary' | 'tertiary';
 type RightPlotMode = 'pareto' | 'breakdown';
 
-function niceMax(rawMax: number, floorMin = 4): number {
-  if (!Number.isFinite(rawMax) || rawMax <= 0) return floorMin;
-  const exp = Math.pow(10, Math.floor(Math.log10(rawMax)));
-  const fraction = rawMax / exp;
-  const steps = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
-  const niceFrac = steps.find((s) => fraction <= s) ?? 10;
-  return Math.max(floorMin, Math.ceil(niceFrac * exp));
-}
-
-function niceMin(rawMin: number): number {
-  if (!Number.isFinite(rawMin) || rawMin <= 0) return 0;
-  const exp = Math.pow(10, Math.floor(Math.log10(rawMin)));
-  const fraction = rawMin / exp;
-  const steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
-  let chosen = 0;
-  for (const s of steps) {
-    if (s <= fraction) chosen = s * exp;
-  }
-  return Math.max(0, Math.floor(chosen));
-}
-
-function computeCalibratedDomain(
-  values: number[],
-  zoomEnabled: boolean,
-  isFloat = false,
-  fixedMax?: number
-): { min: number; max: number; isZoomed: boolean } {
-  if (fixedMax !== undefined) {
-    return { min: 0, max: fixedMax, isZoomed: false };
-  }
-  if (values.length === 0) {
-    return { min: 0, max: isFloat ? 1 : 4, isZoomed: false };
-  }
-  const vMin = Math.min(...values);
-  const vMax = Math.max(...values);
-
-  if (vMax <= 0) {
-    return { min: 0, max: isFloat ? 1 : 4, isZoomed: false };
-  }
-
-  // Only zoom if data range is clustered away from 0
-  if (zoomEnabled && vMin > 0 && (vMax - vMin) < vMax * 0.55) {
-    const span = Math.max(isFloat ? 0.2 : 2, vMax - vMin);
-    const pad = Math.max(isFloat ? 0.1 : Math.ceil(span * 0.35), span * 0.35);
-    const domainMin = isFloat
-      ? Math.max(0, Number((vMin - pad).toFixed(2)))
-      : niceMin(Math.max(0, Math.floor(vMin - pad)));
-    const domainMax = isFloat
-      ? Number((vMax + pad).toFixed(2))
-      : niceMax(Math.ceil(vMax + pad), domainMin + 4);
-    if (domainMax > domainMin && domainMin > 0) {
-      return { min: domainMin, max: domainMax, isZoomed: true };
-    }
-  }
-
-  return {
-    min: 0,
-    max: isFloat ? Math.max(1, Number((vMax * 1.2).toFixed(1))) : niceMax(vMax, 4),
-    isZoomed: false,
-  };
-}
-
 function formatTickValue(val: number): string {
   if (Math.abs(val) >= 1000) {
     const k = val / 1000;
     return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
   }
-  if (!Number.isInteger(val)) return val.toFixed(1);
+  if (!Number.isInteger(val)) return Number(val.toPrecision(3)).toString();
   return String(val);
 }
 
@@ -284,7 +224,7 @@ export function PerformanceCharts({
     1,
     ...series.flatMap((s) => s.points.map((p) => readChannelValue(p, channel)))
   );
-  const yMax1 = isPercentChannel ? 100 : niceMax(rawTrajMax, 4);
+  const yMax1 = isPercentChannel ? 100 : niceChartMax(rawTrajMax, false, 4);
   const yTicks1 = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(yMax1 * t));
 
   const toX1 = (step: number) =>
@@ -330,7 +270,7 @@ export function PerformanceCharts({
 
   const xAxisTitle = type === 'pathfinding' ? 'Nodes Visited' : 'Comparisons';
   const yAxisTitle =
-    type === 'pathfinding' ? 'Path Cost' : type === 'searching' ? 'Time (ms)' : 'Swaps';
+    type === 'pathfinding' ? 'Path Cost' : type === 'searching' ? 'Runtime' : 'Swaps';
 
   const getScatterX = (l: LaneComparisonMetrics) =>
     type === 'pathfinding' ? l.nodesVisited : l.comparisons;
@@ -423,11 +363,9 @@ export function PerformanceCharts({
       {/* Plot 1: Multi-Channel Real-Step Execution Telemetry */}
       <div className="perf-chart-card">
         <div className="perf-chart-head">
-          <div className="perf-chart-title">
-            <span>Execution Telemetry</span>
-            <span className="perf-chart-axis-note">Step 0–{maxStep1}</span>
-          </div>
-
+          <h4 className="perf-chart-title">Execution Telemetry</h4>
+        </div>
+        <div className="perf-chart-toolbar">
           <div className="perf-segmented" role="group" aria-label="Telemetry channel">
             {channels.map((ch) => (
               <button
@@ -620,56 +558,49 @@ export function PerformanceCharts({
       {/* Plot 2: Dual-Mode Efficiency Analysis (Pareto Trade-Off | Work Breakdown) */}
       <div className="perf-chart-card">
         <div className="perf-chart-head">
-          <div className="perf-chart-title">
-            <span>{rightMode === 'pareto' ? 'Efficiency Trade-Off' : 'Work Composition'}</span>
-            {rightMode === 'pareto' && type === 'pathfinding' && Number.isFinite(optimalPathCost) && optimalPathCost > 0 && (
-              <span className="perf-ref-badge">
-                <span className="perf-ref-swatch" />
-                Opt {optimalPathCost}
-              </span>
-            )}
-            {rightMode === 'pareto' && type === 'searching' && log2N !== null && (
-              <span className="perf-ref-badge">
-                <span className="perf-ref-swatch" />
-                log2(N)={log2N}
-              </span>
-            )}
-            {rightMode === 'pareto' && type === 'sorting' && nLog2N !== null && (
-              <span className="perf-ref-badge">
-                <span className="perf-ref-swatch" />
-                NlogN={formatTickValue(nLog2N)}
-              </span>
-            )}
+          <h4 className="perf-chart-title">
+            {rightMode === 'pareto' ? 'Efficiency Trade-Off' : 'Work Composition'}
+          </h4>
+        </div>
+
+        <div className="perf-chart-toolbar">
+          <div className="perf-segmented" role="group" aria-label="Efficiency view mode">
+            <button
+              type="button"
+              className={`perf-seg-btn ${rightMode === 'pareto' ? 'active' : ''}`}
+              onClick={() => setRightMode('pareto')}
+            >
+              Pareto
+            </button>
+            <button
+              type="button"
+              className={`perf-seg-btn ${rightMode === 'breakdown' ? 'active' : ''}`}
+              onClick={() => setRightMode('breakdown')}
+            >
+              Breakdown
+            </button>
           </div>
 
-          <div className="perf-chart-controls">
-            {rightMode === 'pareto' && (
+          {rightMode === 'pareto' && (
+            <div className="perf-segmented" role="group" aria-label="Axis scale origin">
               <button
                 type="button"
-                className={`perf-zoom-btn ${zoomDomain ? 'active' : ''}`}
-                onClick={() => setZoomDomain((z) => !z)}
-                title="Toggle auto-zoomed axes vs zero-origin axes"
+                className={`perf-seg-btn ${zoomDomain ? 'active' : ''}`}
+                onClick={() => setZoomDomain(true)}
+                title="Fit axes closely to data range"
               >
-                {zoomDomain ? 'Auto-Scale' : '0-Origin'}
-              </button>
-            )}
-            <div className="perf-segmented" role="group" aria-label="Right chart mode">
-              <button
-                type="button"
-                className={`perf-seg-btn ${rightMode === 'pareto' ? 'active' : ''}`}
-                onClick={() => setRightMode('pareto')}
-              >
-                Pareto
+                Auto
               </button>
               <button
                 type="button"
-                className={`perf-seg-btn ${rightMode === 'breakdown' ? 'active' : ''}`}
-                onClick={() => setRightMode('breakdown')}
+                className={`perf-seg-btn ${!zoomDomain ? 'active' : ''}`}
+                onClick={() => setZoomDomain(false)}
+                title="Anchor axes at zero"
               >
-                Breakdown
+                0-Origin
               </button>
             </div>
-          </div>
+          )}
         </div>
 
         {rightMode === 'pareto' ? (
@@ -694,7 +625,7 @@ export function PerformanceCharts({
             {[0, 0.25, 0.5, 0.75, 1].map((t, idx) => {
               const tickVal =
                 type === 'searching'
-                  ? Number((yDomain.min + (yDomain.max - yDomain.min) * t).toFixed(1))
+                  ? Number((yDomain.min + (yDomain.max - yDomain.min) * t).toPrecision(3))
                   : Math.round(yDomain.min + (yDomain.max - yDomain.min) * t);
               const y = toY2(tickVal);
               return (
@@ -707,7 +638,7 @@ export function PerformanceCharts({
                     className={idx === 0 ? 'chart-axis-line' : 'chart-grid-line'}
                   />
                   <text x={pad2.left - 8} y={y + 3.5} textAnchor="end" className="chart-tick-text">
-                    {formatTickValue(tickVal)}
+                    {type === 'searching' ? formatDurationMs(tickVal) : formatTickValue(tickVal)}
                   </text>
                 </g>
               );
@@ -740,7 +671,6 @@ export function PerformanceCharts({
               className="chart-axis-caption"
             >
               {xAxisTitle.toUpperCase()}
-              {xDomain.isZoomed || yDomain.isZoomed ? ' (ZOOMED)' : ''}
             </text>
 
             {/* Optimal reference lines when inside calibrated domain */}
@@ -748,39 +678,69 @@ export function PerformanceCharts({
               Number.isFinite(optimalPathCost) &&
               optimalPathCost >= yDomain.min &&
               optimalPathCost <= yDomain.max && (
-                <line
-                  x1={pad2.left}
-                  y1={toY2(optimalPathCost)}
-                  x2={w2 - pad2.right}
-                  y2={toY2(optimalPathCost)}
-                  className="chart-ref-line"
-                />
+                <g>
+                  <line
+                    x1={pad2.left}
+                    y1={toY2(optimalPathCost)}
+                    x2={w2 - pad2.right}
+                    y2={toY2(optimalPathCost)}
+                    className="chart-ref-line"
+                  />
+                  <text
+                    x={w2 - pad2.right}
+                    y={Math.max(pad2.top + 10, toY2(optimalPathCost) - 5)}
+                    textAnchor="end"
+                    className="chart-ref-text"
+                  >
+                    Opt {optimalPathCost}
+                  </text>
+                </g>
               )}
 
             {type === 'searching' &&
               log2N !== null &&
               log2N >= xDomain.min &&
               log2N <= xDomain.max && (
-                <line
-                  x1={toX2(log2N)}
-                  y1={pad2.top}
-                  x2={toX2(log2N)}
-                  y2={pad2.top + ph2}
-                  className="chart-ref-line"
-                />
+                <g>
+                  <line
+                    x1={toX2(log2N)}
+                    y1={pad2.top}
+                    x2={toX2(log2N)}
+                    y2={pad2.top + ph2}
+                    className="chart-ref-line"
+                  />
+                  <text
+                    x={Math.min(w2 - pad2.right, toX2(log2N) + 4)}
+                    y={pad2.top + 11}
+                    textAnchor="start"
+                    className="chart-ref-text"
+                  >
+                    log2(N)={log2N}
+                  </text>
+                </g>
               )}
 
             {type === 'sorting' &&
               nLog2N !== null &&
               nLog2N >= xDomain.min &&
               nLog2N <= xDomain.max && (
-                <line
-                  x1={toX2(nLog2N)}
-                  y1={pad2.top}
-                  x2={toX2(nLog2N)}
-                  y2={pad2.top + ph2}
-                  className="chart-ref-line"
-                />
+                <g>
+                  <line
+                    x1={toX2(nLog2N)}
+                    y1={pad2.top}
+                    x2={toX2(nLog2N)}
+                    y2={pad2.top + ph2}
+                    className="chart-ref-line"
+                  />
+                  <text
+                    x={Math.min(w2 - pad2.right, toX2(nLog2N) + 4)}
+                    y={pad2.top + 11}
+                    textAnchor="start"
+                    className="chart-ref-text"
+                  >
+                    N log N={formatTickValue(nLog2N)}
+                  </text>
+                </g>
               )}
 
             {/* Pareto Frontier Envelope connecting non-dominated solutions */}
@@ -896,20 +856,20 @@ export function PerformanceCharts({
               const bHeight = h2 - bPad.top - bPad.bottom;
               const rowH = Math.min(30, bHeight / Math.max(1, lanes.length) - 6);
               const slotH = bHeight / Math.max(1, lanes.length);
-              const xMaxB = niceMax(breakdownMax, 4);
+              const xMaxB = niceChartMax(breakdownMax, false, 4);
 
               const legendA =
                 type === 'pathfinding'
-                  ? { label: 'Path Steps', color: '#10b981' }
+                  ? { label: 'Path Steps', color: 'var(--viz-sorted, #10b981)' }
                   : type === 'searching'
-                    ? { label: 'Checks', color: '#e04f16' }
-                    : { label: 'Comparisons', color: '#0284c7' };
+                    ? { label: 'Checks', color: 'var(--color-accent-primary, #e04f16)' }
+                    : { label: 'Comparisons', color: 'var(--viz-bar, #0284c7)' };
               const legendB =
                 type === 'pathfinding'
-                  ? { label: 'Overhead Visited', color: '#0284c7' }
+                  ? { label: 'Overhead Visited', color: 'var(--viz-bar, #0284c7)' }
                   : type === 'searching'
                     ? { label: 'Pruned Space', color: 'rgba(139,144,156,0.28)' }
-                    : { label: 'Swaps', color: '#e04f16' };
+                    : { label: 'Swaps', color: 'var(--color-accent-primary, #e04f16)' };
 
               return (
                 <>

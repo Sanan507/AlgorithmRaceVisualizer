@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogResponse, RaceResponse } from '../models/types';
 import {
   buildComparisonCsv,
+  computeCalibratedDomain,
   computeComparisonInsights,
   computeLaneMetrics,
   computeParetoFrontier,
@@ -220,5 +221,22 @@ describe('performanceComparison utilities', () => {
     expect(getWinnerExplanation('Bidirectional BFS', 'pathfinding')).toContain('simultaneously');
     expect(getWinnerExplanation('Radix Sort', 'sorting')).toContain('digit-by-digit');
     expect(getWinnerExplanation('Interpolation Search', 'searching')).toContain('O(log log N)');
+  });
+
+  it('calibrates Auto vs 0-Origin domains across wide, clustered, and sub-ms search ranges', () => {
+    const wideAuto = computeCalibratedDomain([45, 220], true, false);
+    const wideZero = computeCalibratedDomain([45, 220], false, false);
+    expect(wideZero.min).toBe(0);
+    expect(wideZero.isZoomed).toBe(false);
+    expect(wideAuto.min).toBeGreaterThan(0);
+    expect(wideAuto.isZoomed).toBe(true);
+
+    const subMsAuto = computeCalibratedDomain([0.018, 0.045], true, true);
+    const subMsZero = computeCalibratedDomain([0.018, 0.045], false, true);
+    expect(subMsZero.min).toBe(0);
+    expect(subMsZero.max).toBeLessThan(0.1);
+    expect(subMsAuto.min).toBeGreaterThan(0);
+    expect(subMsAuto.max).toBeLessThan(0.1);
+    expect(subMsAuto.isZoomed).toBe(true);
   });
 });
