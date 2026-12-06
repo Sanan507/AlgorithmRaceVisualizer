@@ -1,4 +1,5 @@
 import type { CellState, ComplexityInfo, LaneStats, PointDto, RaceLaneResponse, RaceResponse, SimulationFrame } from '../models/types';
+import { interpolateFrameTimeMs, measureMicrobenchmarkMs } from './timingPrecision';
 
 interface PathfindingParams {
   algorithms: string[];
@@ -157,7 +158,6 @@ function simulateSingleLane(
 
   const frames: SimulationFrame[] = [];
   const maxFrames = 1000;
-  const frameMs = 15;
 
   // Push initial frame
   frames.push({
@@ -238,7 +238,7 @@ function simulateSingleLane(
         heapBoundary: -1,
         comparisons: 0,
         swaps: 0,
-        timeMs: frames.length * frameMs,
+        timeMs: 0,
         done: false,
         status: `Exploring cell (${cr}, ${cc})`,
         foundIndex: null,
@@ -336,7 +336,7 @@ function simulateSingleLane(
         heapBoundary: -1,
         comparisons: 0,
         swaps: 0,
-        timeMs: frames.length * frameMs,
+        timeMs: 0,
         done: false,
         status: `Bidirectional frontiers expanding`,
         foundIndex: null,
@@ -439,7 +439,7 @@ function simulateSingleLane(
         heapBoundary: -1,
         comparisons: 0,
         swaps: 0,
-        timeMs: frames.length * frameMs,
+        timeMs: 0,
         done: false,
         status: `Evaluating (${cr}, ${cc}) • Distance: ${cg}`,
         foundIndex: null,
@@ -472,6 +472,11 @@ function simulateSingleLane(
     });
   }
 
+  const measuredMs = measureMicrobenchmarkMs(
+    () => runPurePathfinding(algo, rows, cols, sR, sC, eR, eC, walls, weights, maxFrames),
+    { minBudgetMs: 4, maxIterations: 80 }
+  );
+
   // Final completion frame
   frames.push({
     frame: frames.length,
@@ -484,7 +489,7 @@ function simulateSingleLane(
     heapBoundary: -1,
     comparisons: 0,
     swaps: 0,
-    timeMs: frames.length * frameMs,
+    timeMs: measuredMs,
     done: true,
     status: pathFound ? `Shortest path discovered (${finalPath.length} nodes)` : 'Target unreachable (no valid path)',
     foundIndex: pathFound ? finalPath.length : null,
@@ -495,11 +500,16 @@ function simulateSingleLane(
     pathFound,
   });
 
+  const totalFrames = frames.length;
+  for (let i = 0; i < totalFrames; i++) {
+    frames[i].timeMs = interpolateFrameTimeMs(i, totalFrames, measuredMs);
+  }
+
   const stats: LaneStats = {
     comparisons: 0,
     swaps: 0,
     steps,
-    timeMs: frames.length * frameMs,
+    timeMs: measuredMs,
     found: pathFound,
     pathFound,
     foundIndex: pathFound ? finalPath.length : null,
@@ -512,6 +522,117 @@ function simulateSingleLane(
     frames,
     stats,
   };
+}
+
+function runPurePathfinding(
+  algo: string,
+  rows: number,
+  cols: number,
+  sR: number,
+  sC: number,
+  eR: number,
+  eC: number,
+  walls: boolean[][],
+  weights: number[][],
+  maxFrames: number
+): void {
+  const key = (r: number, c: number) => r * cols + c;
+  const manhattan = (r: number, c: number) => Math.abs(r - eR) + Math.abs(c - eC);
+  const inBounds = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols && !walls[r][c];
+  let steps = 0;
+
+  if (algo === 'DFS') {
+    const stack: [number, number][] = [[sR, sC]];
+    const visited = new Set<number>([key(sR, sC)]);
+    while (stack.length > 0 && steps < maxFrames) {
+      const [cr, cc] = stack.pop()!;
+      steps++;
+      if (cr === eR && cc === eC) return;
+      for (const [dr, dc] of DIRS) {
+        const nr = cr + dr;
+        const nc = cc + dc;
+        const nk = key(nr, nc);
+        if (inBounds(nr, nc) && !visited.has(nk)) {
+          visited.add(nk);
+          stack.push([nr, nc]);
+        }
+      }
+    }
+    return;
+  }
+
+  if (algo === 'Bidirectional BFS') {
+    const qForward: [number, number][] = [[sR, sC]];
+    const qBackward: [number, number][] = [[eR, eC]];
+    const visitedForward = new Set<number>([key(sR, sC)]);
+    const visitedBackward = new Set<number>([key(eR, eC)]);
+    while (qForward.length > 0 && qBackward.length > 0 && steps < maxFrames) {
+      if (qForward.length > 0) {
+        const [cr, cc] = qForward.shift()!;
+        steps++;
+        if (visitedBackward.has(key(cr, cc))) return;
+        for (const [dr, dc] of DIRS) {
+          const nr = cr + dr;
+          const nc = cc + dc;
+          const nk = key(nr, nc);
+          if (inBounds(nr, nc) && !visitedForward.has(nk)) {
+            visitedForward.add(nk);
+            if (visitedBackward.has(nk)) return;
+            qForward.push([nr, nc]);
+          }
+        }
+      }
+      if (qBackward.length > 0) {
+        const [cr, cc] = qBackward.shift()!;
+        steps++;
+        if (visitedForward.has(key(cr, cc))) return;
+        for (const [dr, dc] of DIRS) {
+          const nr = cr + dr;
+          const nc = cc + dc;
+          const nk = key(nr, nc);
+          if (inBounds(nr, nc) && !visitedBackward.has(nk)) {
+            visitedBackward.add(nk);
+            if (visitedForward.has(nk)) return;
+            qBackward.push([nr, nc]);
+          }
+        }
+      }
+    }
+    return;
+  }
+
+  const dist = new Map<number, number>();
+  const openSet: Array<{ r: number; c: number; g: number; f: number }> = [
+    { r: sR, c: sC, g: 0, f: manhattan(sR, sC) },
+  ];
+  dist.set(key(sR, sC), 0);
+
+  while (openSet.length > 0 && steps < maxFrames) {
+    if (algo === 'Dijkstra') {
+      openSet.sort((a, b) => a.g - b.g);
+    } else if (algo === 'Greedy Best-First') {
+      openSet.sort((a, b) => manhattan(a.r, a.c) - manhattan(b.r, b.c));
+    } else if (algo !== 'BFS') {
+      openSet.sort((a, b) => a.f - b.f || a.g - b.g);
+    }
+    const { r: cr, c: cc, g: cg } = openSet.shift()!;
+    steps++;
+    if (cr === eR && cc === eC) return;
+    for (const [dr, dc] of DIRS) {
+      const nr = cr + dr;
+      const nc = cc + dc;
+      const nk = key(nr, nc);
+      if (!inBounds(nr, nc)) continue;
+      const cellWeight = weights[nr][nc] || 1;
+      const ng = cg + (algo === 'BFS' ? 1 : cellWeight);
+      if (!dist.has(nk) || ng < dist.get(nk)!) {
+        dist.set(nk, ng);
+        const h = manhattan(nr, nc);
+        const f = algo === 'Dijkstra' ? ng : algo === 'BFS' ? 0 : ng + h;
+        openSet.push({ r: nr, c: nc, g: ng, f });
+      }
+    }
+  }
 }
 
 function copyGrid(grid: CellState[][]): CellState[][] {

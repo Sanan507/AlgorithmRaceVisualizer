@@ -87,9 +87,12 @@ export interface ComparisonInsights {
 
 export function formatDurationMs(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '0 ms';
-  if (ms < 1) return `${Number(ms.toFixed(2))} ms`;
-  if (ms < 10 && !Number.isInteger(ms)) return `${Number(ms.toFixed(1))} ms`;
-  return `${Math.round(ms * 10) / 10} ms`;
+  if (ms < 0.01) return `${(ms * 1000).toFixed(2)} µs`;
+  if (ms < 1) return `${(ms * 1000).toFixed(1)} µs`;
+  if (ms < 10) return `${ms.toFixed(3)} ms`;
+  if (ms < 100) return `${ms.toFixed(2)} ms`;
+  if (ms < 1000) return `${ms.toFixed(1)} ms`;
+  return `${(ms / 1000).toFixed(2)} s`;
 }
 
 export function computeBarPercent(value: number, maxValue: number): number {

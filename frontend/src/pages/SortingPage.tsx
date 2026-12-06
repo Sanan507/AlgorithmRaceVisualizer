@@ -4,6 +4,7 @@ import { Controls } from '../components/Controls';
 import { AlgorithmComparisonCenter } from '../components/AlgorithmComparisonCenter';
 import { LaneCard } from '../components/LaneCard';
 import { PerformanceComparison } from '../components/PerformanceComparison';
+import { formatDurationMs } from '../utils/performanceComparison';
 import { VisualizationLegend } from '../components/VisualizationLegend';
 import { SelectField } from '../components/SelectField';
 import { ParallelLanesConfig } from '../components/ParallelLanesConfig';
@@ -27,6 +28,7 @@ import { parseCurrentShareableConfig } from '../utils/shareableBenchmark';
 import { workerSimulationService } from '../services/workerSimulationService';
 import { generateDataset } from '../utils/datasetGenerator';
 import { appendHistory } from '../utils/historyStorage';
+import { loadArenaPreferences } from '../utils/arenaPreferences';
 import { lanesMatchAlgorithms, parseUrlAlgorithms, resizeAlgorithmLanes } from '../utils/laneHelpers';
 
 /**
@@ -42,12 +44,12 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
   const [algorithms, setAlgorithms] = useState(['Bubble Sort', 'Quick Sort', 'Merge Sort']);
   const [datasetType, setDatasetType] = useState('Random');
   const [isCustomMode, setIsCustomMode] = useState(false);
-  const [size, setSize] = useState<number | ''>(30);
+  const [size, setSize] = useState<number | ''>(() => loadArenaPreferences().defaultArraySize);
   const [customArrayStr, setCustomArrayStr] = useState('5, 3, 8, 1, 9, 2');
   const [dataset, setDataset] = useState<number[] | null>(null);
   const [hasFreshDataset, setHasFreshDataset] = useState(true);
   const [response, setResponse] = useState<RaceResponse | null>(null);
-  const [speed, setSpeed] = useState(6);
+  const [speed, setSpeed] = useState(() => loadArenaPreferences().defaultSpeed);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   /** Set when a result came from the local worker instead of the backend. */
@@ -851,7 +853,7 @@ export function SortingPage({ catalog }: { catalog: CatalogResponse }) {
                 : `${activeResponse.winner} Wins!`}
             </h3>
             <p>
-              Completed sorting in <strong>{winnerLane?.stats.timeMs ?? 0} ms</strong> with{' '}
+              Completed sorting in <strong>{formatDurationMs(winnerLane?.stats.timeMs ?? 0)}</strong> with{' '}
               <strong>{winnerLane?.stats.comparisons?.toLocaleString() ?? 0}</strong> comparisons and{' '}
               <strong>{winnerLane?.stats.swaps?.toLocaleString() ?? 0}</strong> swaps.
             </p>

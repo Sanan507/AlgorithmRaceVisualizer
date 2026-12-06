@@ -8,17 +8,22 @@ export interface ThemeContextValue {
   setThemeMode: (mode: ThemeMode) => void;
   accessibilityMode: AccessibilityMode;
   setAccessibilityMode: (mode: AccessibilityMode) => void;
+  reducedMotion: boolean;
+  setReducedMotion: (value: boolean) => void;
   toggleTheme: () => void;
 }
 
 const STORAGE_KEY_THEME = 'algorace_theme_mode';
 const STORAGE_KEY_ACCESSIBILITY = 'algorace_accessibility_mode';
+const STORAGE_KEY_REDUCED_MOTION = 'algorace_reduced_motion';
 
 const ThemeContext = createContext<ThemeContextValue>({
   themeMode: 'dark',
   setThemeMode: () => {},
   accessibilityMode: 'default',
   setAccessibilityMode: () => {},
+  reducedMotion: false,
+  setReducedMotion: () => {},
   toggleTheme: () => {},
 });
 
@@ -46,11 +51,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return 'default';
   });
 
+  const [reducedMotion, setReducedMotionState] = useState<boolean>(() => {
+    return localStorage.getItem(STORAGE_KEY_REDUCED_MOTION) === 'true';
+  });
+
   useEffect(() => {
     const resolvedScheme = accessibilityMode === 'high-contrast' ? 'dark' : themeMode;
     document.documentElement.setAttribute('data-theme', themeMode);
     document.documentElement.dataset.theme = themeMode;
     document.documentElement.setAttribute('data-accessibility', accessibilityMode);
+    document.documentElement.setAttribute('data-reduced-motion', reducedMotion ? 'true' : 'false');
 
     const schemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
     if (schemeMeta) {
@@ -70,10 +80,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(STORAGE_KEY_THEME, themeMode);
       localStorage.setItem(STORAGE_KEY_ACCESSIBILITY, accessibilityMode);
+      localStorage.setItem(STORAGE_KEY_REDUCED_MOTION, String(reducedMotion));
     } catch {
       // ignore storage write errors
     }
-  }, [themeMode, accessibilityMode]);
+  }, [themeMode, accessibilityMode, reducedMotion]);
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -87,6 +98,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           event.newValue === 'high-contrast')
       ) {
         setAccessibilityModeState(event.newValue);
+      } else if (event.key === STORAGE_KEY_REDUCED_MOTION) {
+        setReducedMotionState(event.newValue === 'true');
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -101,6 +114,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setAccessibilityModeState(mode);
   };
 
+  const setReducedMotion = (value: boolean) => {
+    setReducedMotionState(value);
+  };
+
   const toggleTheme = () => {
     setThemeModeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
@@ -112,6 +129,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setThemeMode,
         accessibilityMode,
         setAccessibilityMode,
+        reducedMotion,
+        setReducedMotion,
         toggleTheme,
       }}
     >

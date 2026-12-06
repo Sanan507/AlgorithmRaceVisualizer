@@ -5,7 +5,7 @@ import { AlgoRaceLogo } from './AlgoRaceLogo';
 
 type Page = 'landing' | 'sorting' | 'searching' | 'pathfinding' | 'dp' | 'trees' | 'quiz' | 'history' | 'settings';
 
-const items = [
+const primaryItems = [
   { id: 'landing',     label: 'Overview',            icon: LayoutGrid, hotkey: '0' },
   { id: 'sorting',     label: 'Sorting Arena',       icon: BarChart3,  hotkey: '1' },
   { id: 'searching',   label: 'Search Arena',        icon: Search,     hotkey: '2' },
@@ -13,6 +13,9 @@ const items = [
   { id: 'dp',          label: 'DP Arena',            icon: Layers,     hotkey: '4' },
   { id: 'trees',       label: 'Tree Arena',          icon: Network,    hotkey: '5' },
   { id: 'quiz',        label: 'AlgoGym Arena',       icon: Trophy,     hotkey: 'Q' },
+] as const;
+
+const utilityItems = [
   { id: 'history',     label: 'Benchmarks',          icon: History,    hotkey: 'H' },
   { id: 'settings',    label: 'Settings',            icon: Settings,   hotkey: 'S' },
 ] as const;
@@ -91,7 +94,28 @@ export function Sidebar({
           </div>
 
           <nav className="nav-list" role="navigation" aria-label="Main Navigation">
-            {items.map(({ id, label, icon: Icon, hotkey }) => (
+            {primaryItems.map(({ id, label, icon: Icon, hotkey }) => (
+              <motion.button
+                key={id}
+                type="button"
+                className={`nav-item ${active === id ? 'active' : ''}`}
+                onClick={() => handleNav(id)}
+                title={collapsed ? `${label} (${hotkey})` : undefined}
+                aria-label={label}
+                whileTap={{ scale: 0.985 }}
+              >
+                <div className="nav-item-glow" />
+                <Icon size={16} strokeWidth={1.75} className="nav-icon" aria-hidden="true" />
+                <span className="nav-label">{label}</span>
+                {(!collapsed || Boolean(mobileOpen)) && hotkey && (
+                  <kbd className="sidebar-hotkey-badge">{hotkey}</kbd>
+                )}
+              </motion.button>
+            ))}
+
+            <div className="sidebar-nav-divider" role="separator" />
+
+            {utilityItems.map(({ id, label, icon: Icon, hotkey }) => (
               <motion.button
                 key={id}
                 type="button"

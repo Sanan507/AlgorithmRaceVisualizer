@@ -1094,45 +1094,80 @@
     min-height: 36px !important;
   }
 
-  /* Settings Page */
-  .settings-grid {
+  /* Settings Page & Profile */
+  .settings-workbench-grid,
+  .settings-studio-grid,
+  .about-dossier-card {
     grid-template-columns: 1fr !important;
     width: 100% !important;
-    gap: 12px !important;
   }
 
-  .settings-card {
-    padding: 16px 14px !important;
-    width: 100% !important;
+  .settings-nav-rail {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+  }
+
+  .settings-nav-btn {
+    width: auto;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .settings-flat-row,
+  .settings-vault-row,
+  .settings-speed-row,
+  .settings-about-row {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+
+  .settings-speed-row .settings-track-shell {
+    width: 100%;
+  }
+
+  .settings-preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 
   /* History / Benchmarks Page */
-  .rankings-grid {
-    grid-template-columns: 1fr !important;
-    width: 100% !important;
-    gap: 14px !important;
+  .benchmarks-page-top,
+  .benchmarks-scope-bar {
+    flex-direction: column;
+    align-items: stretch !important;
   }
 
-  .ranking-card {
-    padding: 16px 12px !important;
-    width: 100% !important;
+  .benchmarks-utab {
+    margin-bottom: -13px;
   }
 
-  .matrix-list {
-    width: 100% !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 6px !important;
+  .benchmarks-ledger {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 
-  .matrix-list .matrix-row {
-    min-width: 580px !important;
+  .benchmarks-ledger-cell {
+    border-bottom: 1px solid var(--color-border-line);
   }
 
-  .app-use-cases-grid {
+  .benchmarks-telemetry-grid,
+  .benchmarks-modal-meta-grid,
+  .history-podium-grid,
+  .benchmarks-reference-split,
+  .benchmarks-diff-grid,
+  .benchmarks-diff-lane-row {
     grid-template-columns: 1fr !important;
     width: 100% !important;
     gap: 12px !important;
+  }
+
+  .benchmarks-empty-archive--action {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .benchmarks-search-box input {
+    min-width: 150px !important;
   }
 
   /* AlgoGym / Quiz Page */

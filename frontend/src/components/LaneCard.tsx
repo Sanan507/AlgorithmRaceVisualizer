@@ -14,6 +14,7 @@ import type { RaceLaneResponse, SimulationFrame } from '../models/types';
 import { Clock, Activity, RotateCw, CheckCircle2, AlertCircle, Percent, Code, ChevronDown, ChevronUp } from 'lucide-react';
 import { PseudocodeViewer } from './PseudocodeViewer';
 import { LaneSkeleton } from './LaneSkeleton';
+import { formatDurationMs } from '../utils/performanceComparison';
 
 export type LaneState = 'ready' | 'running' | 'paused' | 'finished';
 export type ArenaType = 'sorting' | 'searching' | 'pathfinding';
@@ -218,7 +219,7 @@ export const LaneCard = memo(function LaneCard({
             </span>
             <span className="metric-label">Time</span>
           </div>
-          <strong className="metric-value tabular-nums">{skeleton ? '—' : `${frame.timeMs} ms`}</strong>
+          <strong className="metric-value tabular-nums">{skeleton ? '—' : formatDurationMs(frame.timeMs)}</strong>
         </div>
         <div className="metric-card">
           <div className="metric-header-row">

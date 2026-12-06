@@ -9,7 +9,7 @@ export interface AudioSettings {
 
 const STORAGE_KEY = 'algorace:audio';
 
-const DEFAULTS: AudioSettings = {
+export const AUDIO_DEFAULTS: AudioSettings = {
   soundEnabled: true,
   synthEnabled: true,
   masterVolume: 0.6,
@@ -19,11 +19,11 @@ const DEFAULTS: AudioSettings = {
 function load(): AudioSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) return { ...AUDIO_DEFAULTS, ...JSON.parse(raw) };
   } catch {
     // ignore parse errors
   }
-  return { ...DEFAULTS };
+  return { ...AUDIO_DEFAULTS };
 }
 
 export function useAudioSettings() {

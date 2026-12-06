@@ -6,7 +6,7 @@ const isLocalhost =
 
 const RENDER_BACKEND_URL = 'https://algorithmracevisualizer.onrender.com';
 const configuredBase = import.meta.env.VITE_API_BASE_URL !== undefined ? import.meta.env.VITE_API_BASE_URL.trim() : undefined;
-const API_BASE_URL =
+export const API_BASE_URL =
   configuredBase && (!isLocalhost || !configuredBase.includes('onrender.com'))
     ? configuredBase
     : (isLocalhost ? 'http://localhost:8080' : RENDER_BACKEND_URL);

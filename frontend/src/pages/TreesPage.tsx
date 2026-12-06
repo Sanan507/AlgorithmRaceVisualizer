@@ -10,6 +10,7 @@ import { api } from '../services/api';
 import { generateClientTreeSimulation } from '../utils/treeSimulator';
 import { TreeSimulationFrame, TreeSimulationRequest } from '../models/types';
 import { appendHistory } from '../utils/historyStorage';
+import { measureMicrobenchmarkMs, roundPreciseMs } from '../utils/timingPrecision';
 import { useAudio } from '../context/AudioContext';
 
 type TreeType = 'bst' | 'avl' | 'red_black';
@@ -35,6 +36,7 @@ export const TreesPage: React.FC = () => {
   const winnerAnnouncedRef = useRef<boolean>(false);
   const userInteractedRef = useRef<boolean>(false);
   const currentOperationRef = useRef<string>('build');
+  const lastComputeTimeMsRef = useRef<number>(0);
 
   // Initialize or re-run simulation when treeType or treeValues change
   useEffect(() => {
@@ -139,7 +141,10 @@ export const TreesPage: React.FC = () => {
             name: algoName,
             comparisons: frames.length,
             steps: frames.length,
-            timeMs: Math.round(frames.length * 12),
+            timeMs:
+              lastComputeTimeMsRef.current > 0
+                ? lastComputeTimeMsRef.current
+                : roundPreciseMs(Math.max(0.01, frames.length * 0.01)),
             rank: 1,
           },
         ],
@@ -157,8 +162,11 @@ export const TreesPage: React.FC = () => {
     }
     const isAutoPlayOp = req.operation === 'search' || req.operation === 'traversal';
     try {
+      const apiStart = performance.now();
       const res = await api.tree(req);
+      const apiElapsed = performance.now() - apiStart;
       if (res && res.frames && res.frames.length > 0) {
+        lastComputeTimeMsRef.current = roundPreciseMs(Math.max(0.01, apiElapsed));
         setFrames(res.frames);
         const startIdx = isAutoPlayOp ? 0 : Math.max(0, res.frames.length - 1);
         setCurrentFrameIdx(startIdx);
@@ -170,7 +178,15 @@ export const TreesPage: React.FC = () => {
       // Fallback to client-side simulator
     }
 
+    const fallbackStart = performance.now();
     const fallbackRes = generateClientTreeSimulation(req);
+    const singleElapsed = performance.now() - fallbackStart;
+    lastComputeTimeMsRef.current =
+      singleElapsed >= 3
+        ? roundPreciseMs(singleElapsed)
+        : measureMicrobenchmarkMs(() => {
+            generateClientTreeSimulation(req);
+          }, { minBudgetMs: 3, maxIterations: 200 });
     setFrames(fallbackRes.frames);
     const startIdx = isAutoPlayOp ? 0 : Math.max(0, fallbackRes.frames.length - 1);
     setCurrentFrameIdx(startIdx);

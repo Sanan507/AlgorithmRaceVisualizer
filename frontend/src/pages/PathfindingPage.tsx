@@ -8,6 +8,7 @@ import { SelectField } from '../components/SelectField';
 import { ParallelLanesConfig } from '../components/ParallelLanesConfig';
 import { ArenaCodeInspector } from '../components/ArenaCodeInspector';
 import { PerformanceComparison } from '../components/PerformanceComparison';
+import { formatDurationMs } from '../utils/performanceComparison';
 import { VisualizationLegend } from '../components/VisualizationLegend';
 import { useAudio } from '../context/AudioContext';
 import { usePlayback } from '../hooks/usePlayback';
@@ -21,6 +22,7 @@ import { Share2, RefreshCw, Cpu } from 'lucide-react';
 import { getUrlParams } from '../utils/urlParams';
 import { generateClientMaze } from '../utils/clientMazeGenerator';
 import { appendHistory } from '../utils/historyStorage';
+import { loadArenaPreferences } from '../utils/arenaPreferences';
 import { simulateClientPathfinding } from '../utils/clientPathfindingSimulator';
 import { lanesMatchAlgorithms, parseUrlAlgorithms, resizeAlgorithmLanes } from '../utils/laneHelpers';
 
@@ -47,7 +49,7 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
   const [endNode, setEndNode] = useState<[number, number]>([15, 25]);
   const [hasFreshDataset, setHasFreshDataset] = useState(true);
   const [response, setResponse] = useState<RaceResponse | null>(null);
-  const [speed, setSpeed] = useState(6);
+  const [speed, setSpeed] = useState(() => loadArenaPreferences().defaultSpeed);
   /**
    * True between a grid edit and the simulation that reflects it. While set, the
    * lanes render the user's own walls/weights/endpoints instead of the previous
@@ -710,7 +712,7 @@ export function PathfindingPage({ catalog }: { catalog: CatalogResponse }) {
                 : `${response.winner} Wins!`}
             </h3>
             <p>
-              Found shortest path in <strong>{winnerLane?.stats.timeMs ?? 0} ms</strong> taking{' '}
+              Found shortest path in <strong>{formatDurationMs(winnerLane?.stats.timeMs ?? 0)}</strong> taking{' '}
               <strong>{winnerLane?.stats.steps?.toLocaleString() ?? 0}</strong> steps
               {winnerPathCost > 0 ? <> (Total Path Cost: <strong>{winnerPathCost}</strong>)</> : null}.
             </p>

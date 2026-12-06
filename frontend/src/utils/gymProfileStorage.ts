@@ -51,6 +51,18 @@ export function saveGymProfile(profile: GymUserProfile): void {
   }
 }
 
+export function resetGymProfile(): GymUserProfile {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (err) {
+    console.warn('Failed to reset AlgoGym profile:', err);
+  }
+  return {
+    ...DEFAULT_PROFILE,
+    completedChallengeIds: [],
+  };
+}
+
 export function recordChallengeResult(
   challengeId: string,
   isCorrect: boolean,

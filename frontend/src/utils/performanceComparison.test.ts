@@ -54,11 +54,14 @@ function makeFrame(overrides: Record<string, unknown>) {
 }
 
 describe('performanceComparison utilities', () => {
-  it('formats durations cleanly across integer and sub-millisecond ranges', () => {
+  it('formats durations cleanly across microsecond, sub-millisecond, millisecond, and second ranges', () => {
     expect(formatDurationMs(0)).toBe('0 ms');
-    expect(formatDurationMs(0.456)).toBe('0.46 ms');
-    expect(formatDurationMs(4.2)).toBe('4.2 ms');
-    expect(formatDurationMs(18)).toBe('18 ms');
+    expect(formatDurationMs(0.00425)).toBe('4.25 µs');
+    expect(formatDurationMs(0.456)).toBe('456.0 µs');
+    expect(formatDurationMs(4.2)).toBe('4.200 ms');
+    expect(formatDurationMs(18)).toBe('18.00 ms');
+    expect(formatDurationMs(420.5)).toBe('420.5 ms');
+    expect(formatDurationMs(1420)).toBe('1.42 s');
   });
 
   it('ranks searching lanes with found targets ahead of failed lanes even with lower timeMs', () => {

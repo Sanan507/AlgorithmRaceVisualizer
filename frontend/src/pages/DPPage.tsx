@@ -7,6 +7,7 @@ import { StepExplanationCard } from '../components/StepExplanationCard';
 import { VisualizationLegend } from '../components/VisualizationLegend';
 import { algorithmMetadata } from '../data/algorithmMetadata';
 import { appendHistory } from '../utils/historyStorage';
+import { measureMicrobenchmarkMs, roundPreciseMs } from '../utils/timingPrecision';
 import { useAudio } from '../context/AudioContext';
 import {
   KnapsackItem,
@@ -41,6 +42,7 @@ export const DPPage: React.FC = () => {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const winnerAnnouncedRef = useRef<boolean>(false);
   const userInteractedRef = useRef<boolean>(false);
+  const lastComputeTimeMsRef = useRef<number>(0);
 
   const [rowLabels, setRowLabels] = useState<string[]>([]);
   const [colLabels, setColLabels] = useState<string[]>([]);
@@ -153,7 +155,10 @@ export const DPPage: React.FC = () => {
             name: algoName,
             comparisons: steps.length,
             steps: steps.length,
-            timeMs: Math.round(steps.length * 15),
+            timeMs:
+              lastComputeTimeMsRef.current > 0
+                ? lastComputeTimeMsRef.current
+                : roundPreciseMs(Math.max(0.01, steps.length * 0.008)),
             rank: 1,
           },
         ],
@@ -254,6 +259,20 @@ export const DPPage: React.FC = () => {
 
       setSteps(generatedSteps);
       setKnapsackResult(extractKnapsackResult(dp, items, W));
+      lastComputeTimeMsRef.current = measureMicrobenchmarkMs(
+        () => {
+          const bench = Array.from({ length: N + 1 }, () => Array(W + 1).fill(0));
+          for (let i = 1; i <= N; i++) {
+            const it = items[i - 1];
+            for (let w = 1; w <= W; w++) {
+              bench[i][w] = it.weight <= w
+                ? Math.max(bench[i - 1][w], bench[i - 1][w - it.weight] + it.value)
+                : bench[i - 1][w];
+            }
+          }
+        },
+        { minBudgetMs: 4, maxIterations: 200 }
+      );
     } else if (selectedAlgo === 'lcs') {
       const validation = validateStringInputs(str1, str2);
       if (!validation.valid) {
@@ -348,6 +367,19 @@ export const DPPage: React.FC = () => {
       });
 
       setSteps(generatedSteps);
+      lastComputeTimeMsRef.current = measureMicrobenchmarkMs(
+        () => {
+          const bench = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+          for (let i = 1; i <= m; i++) {
+            for (let j = 1; j <= n; j++) {
+              bench[i][j] = str1[i - 1] === str2[j - 1]
+                ? 1 + bench[i - 1][j - 1]
+                : Math.max(bench[i - 1][j], bench[i][j - 1]);
+            }
+          }
+        },
+        { minBudgetMs: 4, maxIterations: 200 }
+      );
     } else {
       const validation = validateStringInputs(str1, str2);
       if (!validation.valid) {
@@ -446,6 +478,21 @@ export const DPPage: React.FC = () => {
       });
 
       setSteps(generatedSteps);
+      lastComputeTimeMsRef.current = measureMicrobenchmarkMs(
+        () => {
+          const bench = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+          for (let j = 0; j <= n; j++) bench[0][j] = j;
+          for (let i = 0; i <= m; i++) bench[i][0] = i;
+          for (let i = 1; i <= m; i++) {
+            for (let j = 1; j <= n; j++) {
+              bench[i][j] = str1[i - 1] === str2[j - 1]
+                ? bench[i - 1][j - 1]
+                : Math.min(bench[i - 1][j - 1] + 1, bench[i - 1][j] + 1, bench[i][j - 1] + 1);
+            }
+          }
+        },
+        { minBudgetMs: 4, maxIterations: 200 }
+      );
     }
   };
 

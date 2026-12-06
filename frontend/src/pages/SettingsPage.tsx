@@ -1,298 +1,813 @@
-import { Moon, Volume2, VolumeX, SlidersHorizontal, AudioWaveform, Volume, User, Github, Linkedin, Mail, BarChart2, Activity, Zap, Clock, Code } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  Check,
+  Download,
+  HardDrive,
+  Linkedin,
+  Mail,
+  Moon,
+  Palette,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
 import { useAudio } from '../context/AudioContext';
-import { useTheme } from '../context/ThemeContext';
+import { AUDIO_DEFAULTS } from '../hooks/useAudioSettings';
+import { AccessibilityMode, useTheme } from '../context/ThemeContext';
+import { api, API_BASE_URL, isAbortError } from '../services/api';
+import {
+  ArenaPreferences,
+  loadArenaPreferences,
+  resetArenaPreferences,
+  saveArenaPreferences,
+} from '../utils/arenaPreferences';
+import {
+  clearHistory,
+  exportHistoryToJSON,
+  getHistory,
+  getHistoryStorageBytes,
+} from '../utils/historyStorage';
+import { loadGymProfile, resetGymProfile } from '../utils/gymProfileStorage';
 
-export function SettingsPage({
-  darkMode,
-  setDarkMode,
-}: {
-  darkMode?: boolean;
-  setDarkMode?: (value: boolean) => void;
-} = {}) {
-  const { audioSettings, setAudioSettings, play } = useAudio();
-  const { themeMode, setThemeMode, accessibilityMode, setAccessibilityMode } = useTheme();
-  const isDarkMode = themeMode === 'dark';
+type SettingsSection = 'display' | 'simulation' | 'system';
+type InlineConfirmTarget = 'history' | 'gym' | 'defaults' | null;
 
-  function handleVolumeChange(key: 'masterVolume' | 'effectsVolume', value: number) {
-    setAudioSettings({ [key]: value });
-  }
+const SETTINGS_NAV: Array<{
+  id: SettingsSection;
+  label: string;
+  icon: typeof Palette;
+}> = [
+  { id: 'display', label: 'Display', icon: Palette },
+  { id: 'simulation', label: 'Simulation & Audio', icon: SlidersHorizontal },
+  { id: 'system', label: 'System & Data', icon: HardDrive },
+];
 
-  function handleSoundToggle(enabled: boolean) {
-    setAudioSettings({ soundEnabled: enabled });
-    if (enabled) {
-      setTimeout(() => play('click'), 60);
+const ACCESSIBILITY_PRESETS: Array<{
+  id: AccessibilityMode;
+  label: string;
+  swatches: [string, string, string];
+}> = [
+  { id: 'default', label: 'Standard', swatches: ['#e04f16', '#3b82f6', '#10b981'] },
+  { id: 'deuteranopia', label: 'Deuteranopia', swatches: ['#0072b2', '#e69f00', '#56b4e9'] },
+  { id: 'protanopia', label: 'Protanopia', swatches: ['#2563eb', '#eab308', '#06b6d4'] },
+  { id: 'high-contrast', label: 'High contrast', swatches: ['#ffff00', '#ff00ff', '#00ffff'] },
+];
+
+const TOKEN_CALIBRATION_BARS = [
+  { label: 'Idle', heightPct: 48, colorVar: 'var(--color-border-strong)' },
+  { label: 'Comparing', heightPct: 76, colorVar: 'var(--color-comparing, #3b82f6)' },
+  { label: 'Swapping', heightPct: 92, colorVar: 'var(--color-swapping, #e04f16)' },
+  { label: 'Pivot', heightPct: 64, colorVar: 'var(--color-pivot, #8b5cf6)' },
+  { label: 'Sorted', heightPct: 100, colorVar: 'var(--color-sorted, #10b981)' },
+];
+
+const SPEED_PRESETS = [
+  { label: 'Slow', value: 3 },
+  { label: 'Normal', value: 6 },
+  { label: 'Fast', value: 9 },
+];
+
+const ARRAY_SIZE_OPTIONS = [20, 30, 50, 80];
+
+export function SettingsPage() {
+  const [activeSection, setActiveSection] = useState<SettingsSection>('display');
+  const { audioSettings, setAudioSettings, play, playToneForValue } = useAudio();
+  const {
+    themeMode,
+    setThemeMode,
+    accessibilityMode,
+    setAccessibilityMode,
+    reducedMotion,
+    setReducedMotion,
+  } = useTheme();
+
+  const [arenaPrefs, setArenaPrefs] = useState<ArenaPreferences>(() => loadArenaPreferences());
+  const [auditionStatus, setAuditionStatus] = useState<string | null>(null);
+  const sweepTimersRef = useRef<number[]>([]);
+  const statusTimerRef = useRef<number | null>(null);
+
+  const [pingState, setPingState] = useState<{
+    status: 'idle' | 'checking' | 'online' | 'offline';
+    latencyMs: number | null;
+  }>({ status: 'idle', latencyMs: null });
+  const pingAbortRef = useRef<AbortController | null>(null);
+
+  const [historyCount, setHistoryCount] = useState<number>(() => getHistory().length);
+  const [historyBytes, setHistoryBytes] = useState<number>(() => getHistoryStorageBytes());
+  const [gymProfile, setGymProfile] = useState(() => loadGymProfile());
+  const [confirmingTarget, setConfirmingTarget] = useState<InlineConfirmTarget>(null);
+  const [vaultNotice, setVaultNotice] = useState<string | null>(null);
+
+  const clearAuditionTimers = useCallback(() => {
+    for (const id of sweepTimersRef.current) {
+      window.clearTimeout(id);
     }
-  }
+    sweepTimersRef.current = [];
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearAuditionTimers();
+      pingAbortRef.current?.abort();
+    };
+  }, [clearAuditionTimers]);
+
+  const runBackendPing = useCallback(async () => {
+    pingAbortRef.current?.abort();
+    const controller = new AbortController();
+    pingAbortRef.current = controller;
+    setPingState({ status: 'checking', latencyMs: null });
+    const start = performance.now();
+    try {
+      await api.catalog({ timeoutMs: 4000, signal: controller.signal });
+      const elapsed = Math.max(1, Math.round(performance.now() - start));
+      setPingState({ status: 'online', latencyMs: elapsed });
+    } catch (err) {
+      if (isAbortError(err)) return;
+      setPingState({ status: 'offline', latencyMs: null });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSection === 'system') {
+      setHistoryCount(getHistory().length);
+      setHistoryBytes(getHistoryStorageBytes());
+      setGymProfile(loadGymProfile());
+      setConfirmingTarget(null);
+      void runBackendPing();
+    } else {
+      pingAbortRef.current?.abort();
+      setConfirmingTarget(null);
+    }
+  }, [activeSection, runBackendPing]);
+
+  const isDark = themeMode === 'dark';
+  const masterPct = Math.round(audioSettings.masterVolume * 100);
+  const effectsPct = Math.round(audioSettings.effectsVolume * 100);
+
+  const updateArenaPref = (patch: Partial<ArenaPreferences>) => {
+    const next = saveArenaPreferences(patch);
+    setArenaPrefs(next);
+  };
+
+  const selectTheme = (nextDark: boolean) => {
+    if (nextDark === isDark) return;
+    setThemeMode(nextDark ? 'dark' : 'light');
+    play('click');
+  };
+
+  const setTempStatus = (label: string) => {
+    setAuditionStatus(label);
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    statusTimerRef.current = window.setTimeout(() => {
+      setAuditionStatus(null);
+    }, 1100);
+  };
+
+  const handleAuditionClick = () => {
+    play('click');
+    setTempStatus('Click played');
+  };
+
+  const handleAuditionSweep = () => {
+    clearAuditionTimers();
+    const sweepValues = [20, 55, 90];
+    sweepValues.forEach((val, idx) => {
+      const id = window.setTimeout(() => {
+        playToneForValue?.(val, 0, 100, 'compare');
+      }, idx * 100);
+      sweepTimersRef.current.push(id);
+    });
+    setTempStatus('Pitch sweep played');
+  };
+
+  const handleAuditionWin = () => {
+    play('winner');
+    setTempStatus('Win chime played');
+  };
+
+  const handleResetAudio = () => {
+    setAudioSettings({ ...AUDIO_DEFAULTS });
+    setTempStatus('Audio reset');
+  };
+
+  const handlePurgeHistory = () => {
+    clearHistory();
+    setHistoryCount(0);
+    setHistoryBytes(0);
+    setConfirmingTarget(null);
+    setVaultNotice('Saved runs cleared.');
+  };
+
+  const handleResetGym = () => {
+    const fresh = resetGymProfile();
+    setGymProfile(fresh);
+    setConfirmingTarget(null);
+    setVaultNotice('AlgoGym progress reset.');
+  };
+
+  const handleResetDefaults = () => {
+    setThemeMode('dark');
+    setAccessibilityMode('default');
+    setReducedMotion(false);
+    setAudioSettings({ ...AUDIO_DEFAULTS });
+    setArenaPrefs(resetArenaPreferences());
+    try {
+      localStorage.removeItem('algoRace_inspectorHeight');
+    } catch {
+      // ignore
+    }
+    setConfirmingTarget(null);
+    setVaultNotice('All preferences restored to defaults.');
+    play('click');
+  };
+
+  const historyKb = (historyBytes / 1024).toFixed(1);
 
   return (
-    <main className="page">
+    <main className="page settings-page-shell">
       <header className="page-header">
         <div>
-          <h1>Settings & Profile</h1>
-          <p>System configuration, audio synthesizer levels, and developer profile.</p>
+          <h1>Settings</h1>
         </div>
       </header>
 
-      {/* ── Appearance & Accessibility ───────────────────── */}
-      <div className="settings-section-header">
-        <span>Appearance & Accessibility</span>
+      <div className="settings-workbench-grid">
+        <nav className="settings-nav-rail" role="tablist" aria-label="Settings categories">
+          {SETTINGS_NAV.map(({ id, label, icon: Icon }) => {
+            const active = activeSection === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`settings-nav-btn ${active ? 'is-active' : ''}`}
+                onClick={() => {
+                  setActiveSection(id);
+                  play('click');
+                }}
+              >
+                <Icon size={15} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="settings-content-pane" role="tabpanel">
+          {activeSection === 'display' && (
+            <div className="settings-flat-section">
+              <div className="settings-flat-row">
+                <div className="settings-row-info">
+                  <strong>Theme</strong>
+                </div>
+                <div className="settings-segmented-theme" role="group" aria-label="Theme">
+                  <button
+                    type="button"
+                    className={`settings-seg-btn ${isDark ? 'is-active' : ''}`}
+                    onClick={() => selectTheme(true)}
+                  >
+                    <Moon size={14} />
+                    <span>Dark</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`settings-seg-btn ${!isDark ? 'is-active' : ''}`}
+                    onClick={() => selectTheme(false)}
+                  >
+                    <Sun size={14} />
+                    <span>Light</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="settings-flat-block">
+                <div className="settings-row-info">
+                  <strong>Color vision</strong>
+                </div>
+
+                <div
+                  className="settings-preset-grid"
+                  role="radiogroup"
+                  aria-label="Color vision presets"
+                >
+                  {ACCESSIBILITY_PRESETS.map((preset) => {
+                    const active = accessibilityMode === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`settings-preset-btn ${active ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setAccessibilityMode(preset.id);
+                          play('click');
+                        }}
+                      >
+                        <div className="settings-preset-head">
+                          <span>{preset.label}</span>
+                          <div className="settings-preset-meta">
+                            <span className="settings-swatch-row" aria-hidden="true">
+                              {preset.swatches.map((hex) => (
+                                <i key={hex} style={{ backgroundColor: hex }} />
+                              ))}
+                            </span>
+                            {active && <Check size={14} className="settings-check-icon" />}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="settings-palette-preview" aria-label="Color preview">
+                  <div className="settings-preview-bars">
+                    {TOKEN_CALIBRATION_BARS.map((bar) => (
+                      <div key={bar.label} className="settings-preview-col">
+                        <div className="settings-preview-bar-track">
+                          <div
+                            className="settings-preview-bar-fill"
+                            style={{
+                              height: `${bar.heightPct}%`,
+                              backgroundColor: bar.colorVar,
+                            }}
+                          />
+                        </div>
+                        <span>{bar.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="settings-flat-row">
+                <div className="settings-row-info">
+                  <strong>Reduce motion</strong>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={reducedMotion}
+                  aria-label="Reduce motion"
+                  className={`settings-switch ${reducedMotion ? 'is-on' : ''}`}
+                  onClick={() => {
+                    setReducedMotion(!reducedMotion);
+                    play('click');
+                  }}
+                >
+                  <span className="settings-switch-thumb" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'simulation' && (
+            <div className="settings-flat-section">
+              <div className="settings-group-block">
+                <h2 className="settings-group-heading">Arena defaults</h2>
+
+                <div className="settings-flat-block">
+                  <div className="settings-fader-head">
+                    <label htmlFor="settings-default-speed">Default playback speed</label>
+                    <span className="settings-slider-value">{arenaPrefs.defaultSpeed} / 10</span>
+                  </div>
+
+                  <div className="settings-speed-row">
+                    <div className="settings-track-shell">
+                      <div className="settings-track-rail" />
+                      <div
+                        className="settings-track-fill"
+                        style={{ width: `${((arenaPrefs.defaultSpeed - 1) / 9) * 100}%` }}
+                      />
+                      <input
+                        id="settings-default-speed"
+                        type="range"
+                        min={1}
+                        max={10}
+                        value={arenaPrefs.defaultSpeed}
+                        onChange={(e) => updateArenaPref({ defaultSpeed: Number(e.target.value) })}
+                        className="settings-range-native"
+                      />
+                    </div>
+                    <div className="settings-speed-presets" role="group" aria-label="Speed presets">
+                      {SPEED_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          className={`settings-chip-btn ${arenaPrefs.defaultSpeed === preset.value ? 'is-active' : ''}`}
+                          onClick={() => {
+                            updateArenaPref({ defaultSpeed: preset.value });
+                            play('click');
+                          }}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="settings-flat-row">
+                  <div className="settings-row-info">
+                    <strong>Default array size</strong>
+                  </div>
+                  <div
+                    className="settings-segmented-theme"
+                    role="group"
+                    aria-label="Default array size"
+                  >
+                    {ARRAY_SIZE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        className={`settings-seg-btn ${arenaPrefs.defaultArraySize === opt ? 'is-active' : ''}`}
+                        onClick={() => {
+                          updateArenaPref({ defaultArraySize: opt });
+                          play('click');
+                        }}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="settings-flat-row">
+                  <div className="settings-row-info">
+                    <strong>Auto-record races</strong>
+                    <span>Saves finished races to Benchmarks</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={arenaPrefs.autoRecordHistory}
+                    aria-label="Auto-record races"
+                    className={`settings-switch ${arenaPrefs.autoRecordHistory ? 'is-on' : ''}`}
+                    onClick={() => {
+                      updateArenaPref({ autoRecordHistory: !arenaPrefs.autoRecordHistory });
+                      play('click');
+                    }}
+                  >
+                    <span className="settings-switch-thumb" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="settings-group-block">
+                <h2 className="settings-group-heading">Sound</h2>
+
+                <div className="settings-flat-row">
+                  <div className="settings-row-info">
+                    <strong>Sound effects</strong>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={audioSettings.soundEnabled}
+                    aria-label="Sound effects"
+                    className={`settings-switch ${audioSettings.soundEnabled ? 'is-on' : ''}`}
+                    onClick={() => {
+                      const next = !audioSettings.soundEnabled;
+                      setAudioSettings({ soundEnabled: next });
+                      if (next) window.setTimeout(() => play('click'), 60);
+                    }}
+                  >
+                    <span className="settings-switch-thumb" />
+                  </button>
+                </div>
+
+                <div className="settings-flat-row">
+                  <div className="settings-row-info">
+                    <strong>Value pitch tones</strong>
+                    <span>Plays higher notes for larger values during sorts</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={audioSettings.synthEnabled}
+                    aria-label="Value pitch tones"
+                    disabled={!audioSettings.soundEnabled}
+                    className={`settings-switch ${audioSettings.synthEnabled ? 'is-on' : ''} ${!audioSettings.soundEnabled ? 'is-disabled' : ''}`}
+                    onClick={() => {
+                      setAudioSettings({ synthEnabled: !audioSettings.synthEnabled });
+                      play('click');
+                    }}
+                  >
+                    <span className="settings-switch-thumb" />
+                  </button>
+                </div>
+
+                <div className="settings-flat-block settings-faders-block">
+                  <div className="settings-fader-item">
+                    <div className="settings-fader-head">
+                      <label htmlFor="settings-master-gain">Master volume</label>
+                      <span className="settings-slider-value">{masterPct}%</span>
+                    </div>
+                    <div
+                      className={`settings-track-shell ${!audioSettings.soundEnabled ? 'is-disabled' : ''}`}
+                    >
+                      <div className="settings-track-rail" />
+                      <div className="settings-track-fill" style={{ width: `${masterPct}%` }} />
+                      <input
+                        id="settings-master-gain"
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={masterPct}
+                        disabled={!audioSettings.soundEnabled}
+                        onChange={(e) =>
+                          setAudioSettings({ masterVolume: Number(e.target.value) / 100 })
+                        }
+                        className="settings-range-native"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="settings-fader-item">
+                    <div className="settings-fader-head">
+                      <label htmlFor="settings-effects-gain">Effects volume</label>
+                      <span className="settings-slider-value">{effectsPct}%</span>
+                    </div>
+                    <div
+                      className={`settings-track-shell ${!audioSettings.soundEnabled ? 'is-disabled' : ''}`}
+                    >
+                      <div className="settings-track-rail" />
+                      <div className="settings-track-fill" style={{ width: `${effectsPct}%` }} />
+                      <input
+                        id="settings-effects-gain"
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={effectsPct}
+                        disabled={!audioSettings.soundEnabled}
+                        onChange={(e) =>
+                          setAudioSettings({ effectsVolume: Number(e.target.value) / 100 })
+                        }
+                        className="settings-range-native"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="settings-audition-bar">
+                    <div className="settings-audition-row">
+                      <span className="settings-audition-label">Test sound</span>
+                      <button
+                        type="button"
+                        className="btn secondary settings-cue-btn"
+                        disabled={!audioSettings.soundEnabled}
+                        onClick={handleAuditionClick}
+                      >
+                        <Play size={12} />
+                        <span>Click</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn secondary settings-cue-btn"
+                        disabled={!audioSettings.soundEnabled || !audioSettings.synthEnabled}
+                        onClick={handleAuditionSweep}
+                      >
+                        <Activity size={12} />
+                        <span>Pitch sweep</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn secondary settings-cue-btn"
+                        disabled={!audioSettings.soundEnabled}
+                        onClick={handleAuditionWin}
+                      >
+                        <Volume2 size={12} />
+                        <span>Win chime</span>
+                      </button>
+                    </div>
+                    <div className="settings-footnote-right">
+                      {auditionStatus && (
+                        <span className="settings-audition-status">{auditionStatus}</span>
+                      )}
+                      <button
+                        type="button"
+                        className="btn secondary settings-inline-reset"
+                        onClick={handleResetAudio}
+                      >
+                        <RotateCcw size={12} />
+                        <span>Reset audio</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'system' && (
+            <div className="settings-flat-section">
+              {vaultNotice && (
+                <div className="benchmarks-status-notice" role="status">
+                  <span>{vaultNotice}</span>
+                  <button type="button" onClick={() => setVaultNotice(null)}>
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              <div className="settings-group-block">
+                <h2 className="settings-group-heading">Simulation server</h2>
+
+                <div className="settings-flat-row">
+                  <div className="settings-row-info">
+                    <strong>
+                      {pingState.status === 'checking' && 'Checking connection...'}
+                      {pingState.status === 'online' && `Online — ${pingState.latencyMs} ms`}
+                      {pingState.status === 'offline' && 'Offline — using browser worker'}
+                      {pingState.status === 'idle' && 'Idle'}
+                    </strong>
+                    <span className="settings-endpoint-url">{API_BASE_URL}</span>
+                  </div>
+
+                  <div className="settings-diag-actions">
+                    <span className={`settings-status-pill is-${pingState.status}`} aria-live="polite">
+                      {pingState.status === 'online'
+                        ? 'Online'
+                        : pingState.status === 'offline'
+                          ? 'Fallback'
+                          : 'Checking'}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn secondary settings-cue-btn"
+                      onClick={() => void runBackendPing()}
+                      disabled={pingState.status === 'checking'}
+                    >
+                      <RefreshCw size={12} />
+                      <span>Check again</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="settings-group-block">
+                <h2 className="settings-group-heading">Local storage</h2>
+
+                <div className="settings-vault-row">
+                  <div className="settings-row-info">
+                    <strong>Saved runs</strong>
+                    <span>
+                      {historyCount} {historyCount === 1 ? 'run' : 'runs'} ({historyKb} KB)
+                    </span>
+                  </div>
+                  <div className="settings-vault-actions">
+                    <button
+                      type="button"
+                      className="btn secondary settings-cue-btn"
+                      disabled={historyCount === 0}
+                      onClick={() => exportHistoryToJSON()}
+                    >
+                      <Download size={12} />
+                      <span>Export JSON</span>
+                    </button>
+                    {confirmingTarget === 'history' ? (
+                      <div className="settings-inline-confirm">
+                        <button
+                          type="button"
+                          className="btn primary benchmarks-danger-btn settings-cue-btn"
+                          onClick={handlePurgeHistory}
+                        >
+                          Confirm clear
+                        </button>
+                        <button
+                          type="button"
+                          className="btn secondary settings-cue-btn"
+                          onClick={() => setConfirmingTarget(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn secondary settings-cue-btn benchmarks-clear-btn"
+                        disabled={historyCount === 0}
+                        onClick={() => setConfirmingTarget('history')}
+                      >
+                        <Trash2 size={12} />
+                        <span>Clear</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="settings-vault-row">
+                  <div className="settings-row-info">
+                    <strong>AlgoGym progress</strong>
+                    <span>
+                      Elo {gymProfile.elo}, {gymProfile.tier},{' '}
+                      {gymProfile.completedChallengeIds.length} solved
+                    </span>
+                  </div>
+                  <div className="settings-vault-actions">
+                    {confirmingTarget === 'gym' ? (
+                      <div className="settings-inline-confirm">
+                        <button
+                          type="button"
+                          className="btn primary benchmarks-danger-btn settings-cue-btn"
+                          onClick={handleResetGym}
+                        >
+                          Confirm reset
+                        </button>
+                        <button
+                          type="button"
+                          className="btn secondary settings-cue-btn"
+                          onClick={() => setConfirmingTarget(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn secondary settings-cue-btn"
+                        onClick={() => setConfirmingTarget('gym')}
+                      >
+                        <RotateCcw size={12} />
+                        <span>Reset</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="settings-vault-row">
+                  <div className="settings-row-info">
+                    <strong>All preferences</strong>
+                    <span>Display, arena defaults, and sound</span>
+                  </div>
+                  <div className="settings-vault-actions">
+                    {confirmingTarget === 'defaults' ? (
+                      <div className="settings-inline-confirm">
+                        <button
+                          type="button"
+                          className="btn primary benchmarks-danger-btn settings-cue-btn"
+                          onClick={handleResetDefaults}
+                        >
+                          Confirm reset
+                        </button>
+                        <button
+                          type="button"
+                          className="btn secondary settings-cue-btn"
+                          onClick={() => setConfirmingTarget(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn secondary settings-cue-btn"
+                        onClick={() => setConfirmingTarget('defaults')}
+                      >
+                        <RotateCcw size={12} />
+                        <span>Reset defaults</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <footer className="settings-about-row">
+                <div className="settings-about-meta">
+                  <strong>AlgoRace</strong> by Sanan — Spring Boot 3.4, Java 21, React 18, TypeScript
+                </div>
+                <div className="settings-about-links">
+                  <a
+                    href="https://www.linkedin.com/in/sanan-sarwar"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="social-btn"
+                  >
+                    <Linkedin size={14} />
+                    <span>LinkedIn</span>
+                  </a>
+                  <a href="mailto:sanansarwar507@gmail.com" className="social-btn">
+                    <Mail size={14} />
+                    <span>Email</span>
+                  </a>
+                </div>
+              </footer>
+            </div>
+          )}
+        </div>
       </div>
-      <section className="settings-grid">
-        <label className="settings-card">
-          <Moon size={22} />
-          <div>
-            <strong>Dark Mode</strong>
-            <span>Switch between deep cyber dashboard and light presentation modes.</span>
-          </div>
-          <input
-            type="checkbox"
-            checked={isDarkMode}
-            onChange={(event) => {
-              const nextDark = event.target.checked;
-              setThemeMode(nextDark ? 'dark' : 'light');
-              setDarkMode?.(nextDark);
-            }}
-          />
-        </label>
-
-        <div className="settings-card">
-          <SlidersHorizontal size={22} />
-          <div style={{ flex: 1 }}>
-            <strong>Colorblind & Accessibility Preset</strong>
-            <span>High-contrast color mappings for visual impairments.</span>
-            <div style={{ marginTop: '8px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className={`btn ${accessibilityMode === 'default' ? 'primary' : 'secondary'}`}
-                style={{ fontSize: '0.8rem', padding: '4px 10px' }}
-                onClick={() => setAccessibilityMode('default')}
-              >
-                {accessibilityMode === 'default' ? '✓ Default Cyber' : 'Default Cyber'}
-              </button>
-              <button
-                type="button"
-                className={`btn ${accessibilityMode === 'deuteranopia' ? 'primary' : 'secondary'}`}
-                style={{ fontSize: '0.8rem', padding: '4px 10px' }}
-                onClick={() => setAccessibilityMode('deuteranopia')}
-              >
-                {accessibilityMode === 'deuteranopia' ? '✓ Deuteranopia' : 'Deuteranopia (Red-Green)'}
-              </button>
-              <button
-                type="button"
-                className={`btn ${accessibilityMode === 'protanopia' ? 'primary' : 'secondary'}`}
-                style={{ fontSize: '0.8rem', padding: '4px 10px' }}
-                onClick={() => setAccessibilityMode('protanopia')}
-              >
-                {accessibilityMode === 'protanopia' ? '✓ Protanopia' : 'Protanopia (Red-Green)'}
-              </button>
-              <button
-                type="button"
-                className={`btn ${accessibilityMode === 'high-contrast' ? 'primary' : 'secondary'}`}
-                style={{ fontSize: '0.8rem', padding: '4px 10px' }}
-                onClick={() => setAccessibilityMode('high-contrast')}
-              >
-                {accessibilityMode === 'high-contrast' ? '✓ High Contrast' : 'High Contrast'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Audio ──────────────────────────────────────────── */}
-      <div className="settings-section-header">
-        <span>Audio Synthesizer</span>
-      </div>
-      <section className="settings-grid">
-        {/* Enable / Disable toggle */}
-        <label className="settings-card">
-          {audioSettings.soundEnabled ? <Volume2 size={22} /> : <VolumeX size={22} />}
-          <div>
-            <strong>Sound Effects</strong>
-            <span>
-              {audioSettings.soundEnabled
-                ? 'Audio cues active — comparisons, swaps, hit/miss pitch changes.'
-                : 'Sound is disabled. Enable to hear real-time audio feedback.'}
-            </span>
-          </div>
-          <input
-            type="checkbox"
-            checked={audioSettings.soundEnabled}
-            onChange={(event) => handleSoundToggle(event.target.checked)}
-          />
-        </label>
-
-        {/* Master Volume */}
-        <div className="settings-card settings-card--slider">
-          <SlidersHorizontal size={22} className={audioSettings.soundEnabled ? '' : 'icon-muted'} />
-          <div className="settings-slider-body">
-            <strong>Master Volume</strong>
-            <span>Overall output level for all AlgoRace audio synthesizer events.</span>
-            <div className="settings-slider-row">
-              <Volume size={14} className="icon-muted" />
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={audioSettings.masterVolume}
-                disabled={!audioSettings.soundEnabled}
-                onChange={(e) => handleVolumeChange('masterVolume', Number(e.target.value))}
-                className="settings-slider"
-              />
-              <Volume2 size={14} className="icon-muted" />
-              <span className="settings-slider-value">
-                {Math.round(audioSettings.masterVolume * 100)}%
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Effects Volume */}
-        <div className="settings-card settings-card--slider">
-          <AudioWaveform size={22} className={audioSettings.soundEnabled ? '' : 'icon-muted'} />
-          <div className="settings-slider-body">
-            <strong>Effects Volume</strong>
-            <span>Level for per-event sound synthesis — comparisons, swaps, and search hits.</span>
-            <div className="settings-slider-row">
-              <Volume size={14} className="icon-muted" />
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={audioSettings.effectsVolume}
-                disabled={!audioSettings.soundEnabled}
-                onChange={(e) => handleVolumeChange('effectsVolume', Number(e.target.value))}
-                className="settings-slider"
-              />
-              <Volume2 size={14} className="icon-muted" />
-              <span className="settings-slider-value">
-                {Math.round(audioSettings.effectsVolume * 100)}%
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── About Developer Section ───────────────────────── */}
-      <div className="settings-section-header">
-        <span>About Developer</span>
-      </div>
-      <section className="about-me-card">
-        {/* Header Block */}
-        <div className="about-me-header">
-          <div className="about-avatar">
-            <User size={36} />
-          </div>
-          <div className="about-title-block">
-            <h2>AlgoRace</h2>
-            <span className="about-author-sub">Created by <strong>Sanan</strong></span>
-            <span className="about-tech-line">React · Spring Boot · TypeScript · Canvas</span>
-          </div>
-        </div>
-
-        <hr className="about-divider" />
-
-        {/* Why I Built AlgoRace */}
-        <div className="about-section-block">
-          <h3>Why I Built AlgoRace</h3>
-          <p>
-            I built <strong>AlgoRace</strong> because Big-O notation and static pseudocode never fully captured how algorithms actually behave for me. O(n log n) tells you the growth rate, but it doesn't show you why Quick Sort pulls ahead of Bubble Sort on the same dataset, or how Dijkstra's algorithm actually explores a graph step by step.
-          </p>
-          <p>
-            AlgoRace turns that into something you can watch and interact with. Sorting algorithms race side by side on identical dataset seeds, search algorithms visualize their space elimination as it happens, and pathfinding runs on 2D grids you can edit and re-run in real time.
-          </p>
-          <p>
-            It's a full-stack project: a <strong>Spring Boot Java backend</strong> generates deterministic simulation steps, a <strong>React 18 + TypeScript frontend</strong> renders them on HTML5 Canvas, and a custom <strong>Web Audio synthesizer</strong> adds sound feedback for comparisons and swaps.
-          </p>
-        </div>
-
-        <hr className="about-divider" />
-
-        {/* Project Statistics */}
-        <div className="about-section-block">
-          <h3>📊 Project Statistics</h3>
-          <div className="about-stats-grid">
-            <div className="about-stat-box">
-              <BarChart2 size={20} className="stat-icon" />
-              <div>
-                <strong>12+ Algorithms</strong>
-                <span>Algorithms Implemented</span>
-              </div>
-            </div>
-
-            <div className="about-stat-box">
-              <Activity size={20} className="stat-icon" />
-              <div>
-                <strong>3 Arenas</strong>
-                <span>Sorting, Search, Pathfinding</span>
-              </div>
-            </div>
-
-            <div className="about-stat-box">
-              <Zap size={20} className="stat-icon" />
-              <div>
-                <strong>60 FPS</strong>
-                <span>Hardware Canvas Engine</span>
-              </div>
-            </div>
-
-            <div className="about-stat-box">
-              <Clock size={20} className="stat-icon" />
-              <div>
-                <strong>Intensive Engineering</strong>
-                <span>Full-Stack Development</span>
-              </div>
-            </div>
-
-            <div className="about-stat-box">
-              <Code size={20} className="stat-icon" />
-              <div>
-                <strong>~5,000+ Lines</strong>
-                <span>Clean Modular Codebase</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <hr className="about-divider" />
-
-        {/* Tech Stack */}
-        <div className="about-section-block">
-          <h3>🛠 Tech Stack</h3>
-          <div className="about-tech-stack">
-            <span className="stack-chip">⚛️ React 18</span>
-            <span className="stack-chip">📘 TypeScript</span>
-            <span className="stack-chip">☕ Spring Boot 3.4</span>
-            <span className="stack-chip">☕ Java 21</span>
-            <span className="stack-chip">🎨 HTML5 Canvas 2D</span>
-            <span className="stack-chip">🔊 Web Audio API</span>
-            <span className="stack-chip">⚡ Vite</span>
-            <span className="stack-chip">🎨 CSS3 & Glassmorphism</span>
-          </div>
-        </div>
-
-        <hr className="about-divider" />
-
-        {/* Social Links */}
-        <div className="about-section-block">
-          <h3>🌐 Connect & Links</h3>
-          <div className="about-social-links">
-            <a href="https://github.com/Sanan507" target="_blank" rel="noopener noreferrer" className="social-btn">
-              <Github size={18} />
-              <span>GitHub</span>
-            </a>
-            <a href="https://www.linkedin.com/in/sanan-sarwar" target="_blank" rel="noopener noreferrer" className="social-btn">
-              <Linkedin size={18} />
-              <span>LinkedIn</span>
-            </a>
-            <a href="mailto:sanansarwar507@gmail.com" className="social-btn">
-              <Mail size={18} />
-              <span>Email</span>
-            </a>
-          </div>
-        </div>
-      </section>
     </main>
   );
 }

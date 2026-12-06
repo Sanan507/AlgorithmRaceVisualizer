@@ -4,6 +4,12 @@
  * Guarantees 100% CPU thread isolation on low-power devices and prevents UI blocking even for N > 1,000.
  */
 
+import {
+  interpolateFrameTimeMs,
+  measureMicrobenchmarkMs,
+  roundPreciseMs,
+} from '../utils/timingPrecision';
+
 export interface WorkerSimulationRequest {
   id?: string;
   type: 'sorting' | 'searching';
@@ -124,7 +130,7 @@ function runSortingWorkerSimulation(
     }
   });
 
-  const totalTimeMs = Math.round((performance.now() - startTime) * 100) / 100;
+  const totalTimeMs = roundPreciseMs(performance.now() - startTime);
 
   return {
     id: requestId,
@@ -147,12 +153,12 @@ function simulateSingleSortingAlgorithm(
   maxFramesBudget: number
 ): WorkerLaneResult {
   const n = arr.length;
+  const inputSnapshot = [...arr];
   const frames: WorkerFrame[] = [];
   let comparisons = 0;
   let swaps = 0;
   let steps = 0;
   let frameCount = 0;
-  let startTime = performance.now();
 
   // Dynamic sampling stride: for N > 1000, sample frames to prevent memory bloat
   const estimatedOps = algo.includes('Bubble') || algo.includes('Insertion') || algo.includes('Selection')
@@ -175,8 +181,6 @@ function simulateSingleSortingAlgorithm(
     opCounter++;
     if (!force && opCounter % stride !== 0) return;
 
-    const isInitial = frameCount === 0;
-
     frames.push({
       frame: frameCount++,
       array: [...arr],
@@ -188,7 +192,7 @@ function simulateSingleSortingAlgorithm(
       heapBoundary: -1,
       comparisons,
       swaps,
-      timeMs: isInitial ? 0 : Math.max(0, Math.round((performance.now() - startTime) * 100) / 100),
+      timeMs: 0,
       done: false,
       status,
       steps,
@@ -197,9 +201,6 @@ function simulateSingleSortingAlgorithm(
 
   // Initial Frame (at frame 0, algorithm has not started yet so timeMs is 0)
   pushFrame('Initializing dataset', [], -1, -1, true);
-
-  // Reset startTime immediately before algorithm execution starts
-  startTime = performance.now();
 
   if (algo.includes('Quick')) {
     // QuickSort
@@ -431,7 +432,10 @@ function simulateSingleSortingAlgorithm(
     }
   }
 
-  const elapsed = Math.round((performance.now() - startTime) * 100) / 100;
+  const measuredMs = measureMicrobenchmarkMs(
+    () => runPureSort(algo, [...inputSnapshot]),
+    { minBudgetMs: 6, maxIterations: 3000 }
+  );
 
   // Final Complete Frame
   frames.push({
@@ -445,11 +449,16 @@ function simulateSingleSortingAlgorithm(
     heapBoundary: -1,
     comparisons,
     swaps,
-    timeMs: elapsed,
+    timeMs: measuredMs,
     done: true,
     status: 'Sorted & Verified',
     steps,
   });
+
+  const totalFrames = frames.length;
+  for (let i = 0; i < totalFrames; i++) {
+    frames[i].timeMs = interpolateFrameTimeMs(i, totalFrames, measuredMs);
+  }
 
   return {
     name: algo,
@@ -458,12 +467,147 @@ function simulateSingleSortingAlgorithm(
       comparisons,
       swaps,
       steps,
-      timeMs: elapsed,
+      timeMs: measuredMs,
       found: true,
       foundIndex: null,
     },
     frames,
   };
+}
+
+function runPureSort(algo: string, arr: number[]): void {
+  const n = arr.length;
+  if (algo.includes('Quick')) {
+    function partition(low: number, high: number): number {
+      const pivot = arr[high];
+      let i = low - 1;
+      for (let j = low; j < high; j++) {
+        if (arr[j] < pivot) {
+          i++;
+          if (i !== j) {
+            const temp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = temp;
+          }
+        }
+      }
+      const temp = arr[i + 1];
+      arr[i + 1] = arr[high];
+      arr[high] = temp;
+      return i + 1;
+    }
+    function quickSort(low: number, high: number) {
+      if (low < high) {
+        const pi = partition(low, high);
+        quickSort(low, pi - 1);
+        quickSort(pi + 1, high);
+      }
+    }
+    quickSort(0, n - 1);
+  } else if (algo.includes('Merge')) {
+    function merge(l: number, m: number, r: number) {
+      const n1 = m - l + 1;
+      const n2 = r - m;
+      const L = arr.slice(l, m + 1);
+      const R = arr.slice(m + 1, r + 1);
+      let i = 0;
+      let j = 0;
+      let k = l;
+      while (i < n1 && j < n2) {
+        if (L[i] <= R[j]) {
+          arr[k++] = L[i++];
+        } else {
+          arr[k++] = R[j++];
+        }
+      }
+      while (i < n1) arr[k++] = L[i++];
+      while (j < n2) arr[k++] = R[j++];
+    }
+    function mergeSort(l: number, r: number) {
+      if (l < r) {
+        const m = l + Math.floor((r - l) / 2);
+        mergeSort(l, m);
+        mergeSort(m + 1, r);
+        merge(l, m, r);
+      }
+    }
+    mergeSort(0, n - 1);
+  } else if (algo.includes('Heap')) {
+    function heapify(length: number, i: number) {
+      let largest = i;
+      const left = 2 * i + 1;
+      const right = 2 * i + 2;
+      if (left < length && arr[left] > arr[largest]) largest = left;
+      if (right < length && arr[right] > arr[largest]) largest = right;
+      if (largest !== i) {
+        const swap = arr[i];
+        arr[i] = arr[largest];
+        arr[largest] = swap;
+        heapify(length, largest);
+      }
+    }
+    for (let i = Math.floor(n / 2) - 1; i >= 0; i--) heapify(n, i);
+    for (let i = n - 1; i > 0; i--) {
+      const temp = arr[0];
+      arr[0] = arr[i];
+      arr[i] = temp;
+      heapify(i, 0);
+    }
+  } else if (algo.includes('Insertion')) {
+    for (let i = 1; i < n; i++) {
+      const key = arr[i];
+      let j = i - 1;
+      while (j >= 0 && arr[j] > key) {
+        arr[j + 1] = arr[j];
+        j--;
+      }
+      arr[j + 1] = key;
+    }
+  } else if (algo.includes('Bubble')) {
+    for (let i = 0; i < n - 1; i++) {
+      let swapped = false;
+      for (let j = 0; j < n - i - 1; j++) {
+        if (arr[j] > arr[j + 1]) {
+          const temp = arr[j];
+          arr[j] = arr[j + 1];
+          arr[j + 1] = temp;
+          swapped = true;
+        }
+      }
+      if (!swapped) break;
+    }
+  } else if (algo.includes('Comb')) {
+    let gap = n;
+    const shrink = 1.3;
+    let sorted = false;
+    while (!sorted) {
+      gap = Math.floor(gap / shrink);
+      if (gap <= 1) {
+        gap = 1;
+        sorted = true;
+      }
+      for (let i = 0; i + gap < n; i++) {
+        if (arr[i] > arr[i + gap]) {
+          const temp = arr[i];
+          arr[i] = arr[i + gap];
+          arr[i + gap] = temp;
+          sorted = false;
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < n; i++) {
+      let minIdx = i;
+      for (let j = i + 1; j < n; j++) {
+        if (arr[j] < arr[minIdx]) minIdx = j;
+      }
+      if (minIdx !== i) {
+        const tmp = arr[i];
+        arr[i] = arr[minIdx];
+        arr[minIdx] = tmp;
+      }
+    }
+  }
 }
 
 /**
@@ -502,7 +646,7 @@ function runSearchingWorkerSimulation(
     }
   });
 
-  const totalTimeMs = Math.round((performance.now() - startTime) * 100) / 100;
+  const totalTimeMs = roundPreciseMs(performance.now() - startTime);
 
   return {
     id: requestId,
@@ -528,17 +672,15 @@ function simulateSingleSearchingAlgorithm(
   let steps = 0;
   let frameCount = 0;
   let foundIndex: number | null = null;
-  let startTime = performance.now();
 
   function pushSearchFrame(status: string, highlight: number[], found: number | null = null, done = false) {
-    const isInitial = frameCount === 0;
     frames.push({
       frame: frameCount++,
       array: [...arr],
       highlight,
       comparisons,
       swaps: 0,
-      timeMs: isInitial ? 0 : Math.max(0, Math.round((performance.now() - startTime) * 100) / 100),
+      timeMs: 0,
       done,
       status,
       foundIndex: found,
@@ -549,9 +691,6 @@ function simulateSingleSearchingAlgorithm(
 
   // Initial Frame (at frame 0, search has not started yet so timeMs is 0)
   pushSearchFrame(`Initiating search for target ${target}`, []);
-
-  // Reset startTime immediately before algorithm execution starts
-  startTime = performance.now();
 
   if (algo.includes('Binary')) {
     // Array must be sorted for binary search
@@ -626,7 +765,17 @@ function simulateSingleSearchingAlgorithm(
     }
   }
 
-  const elapsed = Math.round((performance.now() - startTime) * 100) / 100;
+  const measuredMs = measureMicrobenchmarkMs(
+    () => {
+      runPureSearch(algo, arr, target);
+    },
+    { minBudgetMs: 6, maxIterations: 5000 }
+  );
+
+  const totalFrames = frames.length;
+  for (let i = 0; i < totalFrames; i++) {
+    frames[i].timeMs = interpolateFrameTimeMs(i, totalFrames, measuredMs);
+  }
 
   return {
     name: algo,
@@ -635,10 +784,43 @@ function simulateSingleSearchingAlgorithm(
       comparisons,
       swaps: 0,
       steps,
-      timeMs: elapsed,
+      timeMs: measuredMs,
       found: foundIndex !== null,
       foundIndex,
     },
     frames,
   };
+}
+
+function runPureSearch(algo: string, arr: number[], target: number): number | null {
+  if (algo.includes('Binary')) {
+    let left = 0;
+    let right = arr.length - 1;
+    while (left <= right) {
+      const mid = left + Math.floor((right - left) / 2);
+      if (arr[mid] === target) return mid;
+      if (arr[mid] < target) left = mid + 1;
+      else right = mid - 1;
+    }
+    return null;
+  }
+  if (algo.includes('Jump')) {
+    const n = arr.length;
+    let step = Math.floor(Math.sqrt(n));
+    let prev = 0;
+    while (arr[Math.min(step, n) - 1] < target) {
+      prev = step;
+      step += Math.floor(Math.sqrt(n));
+      if (prev >= n) return null;
+    }
+    while (prev < Math.min(step, n)) {
+      if (arr[prev] === target) return prev;
+      prev++;
+    }
+    return null;
+  }
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] === target) return i;
+  }
+  return null;
 }

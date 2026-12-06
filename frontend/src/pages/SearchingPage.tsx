@@ -4,6 +4,7 @@ import { Controls } from '../components/Controls';
 import { AlgorithmComparisonCenter } from '../components/AlgorithmComparisonCenter';
 import { LaneCard } from '../components/LaneCard';
 import { PerformanceComparison } from '../components/PerformanceComparison';
+import { formatDurationMs } from '../utils/performanceComparison';
 import { VisualizationLegend } from '../components/VisualizationLegend';
 import { SearchCanvas } from '../components/SearchCanvas';
 import { SelectField } from '../components/SelectField';
@@ -27,6 +28,7 @@ import { parseCurrentShareableConfig } from '../utils/shareableBenchmark';
 import { workerSimulationService } from '../services/workerSimulationService';
 import { generateDataset } from '../utils/datasetGenerator';
 import { appendHistory } from '../utils/historyStorage';
+import { loadArenaPreferences } from '../utils/arenaPreferences';
 import { lanesMatchAlgorithms, parseUrlAlgorithms, resizeAlgorithmLanes } from '../utils/laneHelpers';
 
 /**
@@ -41,14 +43,14 @@ const APPROXIMATION_NOTICE =
 export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
   const [algorithms, setAlgorithms] = useState(['Linear Search', 'Binary Search', 'Jump Search']);
   const [target, setTarget] = useState<number | ''>(20);
-  const [size, setSize] = useState<number | ''>(42);
+  const [size, setSize] = useState<number | ''>(() => loadArenaPreferences().defaultArraySize);
   const [datasetType, setDatasetType] = useState('Random');
   const [isCustomMode, setIsCustomMode] = useState(false);
   const [customArrayStr, setCustomArrayStr] = useState('10, 5, 20, 15, 30');
   const [dataset, setDataset] = useState<number[] | null>(null);
   const [hasFreshDataset, setHasFreshDataset] = useState(true);
   const [response, setResponse] = useState<RaceResponse | null>(null);
-  const [speed, setSpeed] = useState(6);
+  const [speed, setSpeed] = useState(() => loadArenaPreferences().defaultSpeed);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -767,7 +769,7 @@ export function SearchingPage({ catalog }: { catalog: CatalogResponse }) {
                 : `${activeResponse.winner} Wins!`}
             </h3>
             <p>
-              Completed search in <strong>{winnerLane?.stats.timeMs ?? 0} ms</strong> performing{' '}
+              Completed search in <strong>{formatDurationMs(winnerLane?.stats.timeMs ?? 0)}</strong> performing{' '}
               <strong>{winnerLane?.stats.comparisons?.toLocaleString() ?? 0}</strong> comparisons.{' '}
               {winnerLane?.stats.found ? (
                 <span>
