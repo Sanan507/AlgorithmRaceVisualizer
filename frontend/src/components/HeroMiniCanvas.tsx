@@ -30,6 +30,7 @@ export function HeroMiniCanvas() {
   const [isMobileDevice, setIsMobileDevice] = useState(isMobileViewport);
   const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion);
   const [isVisible, setIsVisible] = useState(true);
+  const [turbo, setTurbo] = useState(false);
   const [lane1Algo] = useState('Quick Sort');
   const [lane2Algo] = useState('Bubble Sort');
   const [lane1Stats, setLane1Stats] = useState({ comparisons: 0, swaps: 0, status: 'Racing' });
@@ -409,7 +410,8 @@ export function HeroMiniCanvas() {
     }
 
     let lastTick = performance.now();
-    const tickInterval = isMobileDevice ? 110 : 70;
+    const baseInterval = isMobileDevice ? 110 : 70;
+    const tickInterval = turbo ? Math.round(baseInterval / 2) : baseInterval;
 
     const loop = (now: number) => {
       if (now - lastTick >= tickInterval) {
@@ -466,7 +468,7 @@ export function HeroMiniCanvas() {
         animFrameRef.current = null;
       }
     };
-  }, [isPlaying, isVisible, isMobileDevice, reducedMotion, renderCanvas, resetRace]);
+  }, [isPlaying, isVisible, isMobileDevice, turbo, reducedMotion, renderCanvas, resetRace]);
 
   return (
     <div className="hero-mini-canvas-container" ref={containerRef}>
@@ -476,6 +478,15 @@ export function HeroMiniCanvas() {
           <span className="hero-canvas-badge">Live Simulator</span>
         </div>
         <div className="hero-canvas-actions">
+          <button
+            type="button"
+            className={`hero-canvas-btn ${turbo ? 'is-turbo' : ''}`}
+            onClick={() => setTurbo((prev) => !prev)}
+            title="Toggle simulation speed"
+            aria-pressed={turbo}
+          >
+            <span className="tabular-nums">{turbo ? '2×' : '1×'}</span>
+          </button>
           <button
             type="button"
             className="hero-canvas-btn"

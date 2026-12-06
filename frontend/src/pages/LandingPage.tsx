@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense, useCallback } from 'react';
 import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from '../context/ThemeContext';
+import { useAudio } from '../context/AudioContext';
 import { AlgoRaceLogo } from '../components/AlgoRaceLogo';
 import {
   BarChart3,
@@ -26,6 +27,8 @@ import {
   StepForward,
   Code2,
   SlidersHorizontal,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 
 const HeroMiniCanvas = lazy(() =>
@@ -49,6 +52,14 @@ type WorkbenchTab = 'sorting' | 'pathfinding' | 'dp' | 'quiz';
 type PathAlgoMode = 'bfs' | 'dfs';
 type CodeAlgoKey = 'quicksort' | 'bfs' | 'knapsack';
 type CodeLangKey = 'ts' | 'java' | 'py';
+type SpectrumKey = 'amber' | 'cyan' | 'violet' | 'emerald';
+
+const SPECTRUM_OPTIONS: readonly { key: SpectrumKey; label: string; swatch: string }[] = [
+  { key: 'amber', label: 'Signal Amber', swatch: '#f97316' },
+  { key: 'cyan', label: 'Cyber Cyan', swatch: '#06b6d4' },
+  { key: 'violet', label: 'Hyper Violet', swatch: '#8b5cf6' },
+  { key: 'emerald', label: 'Matrix Emerald', swatch: '#10b981' },
+];
 
 interface Props {
   onNavigate: (page: NavigationPage) => void;
@@ -327,9 +338,19 @@ function solveGridPath(
 
 export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
   const { themeMode, toggleTheme } = useTheme();
+  const { play, playToneForValue, audioSettings, setAudioSettings } = useAudio();
   const isDark = darkMode !== undefined ? darkMode : themeMode === 'dark';
   const handleToggleTheme = setDarkMode ? () => setDarkMode(!isDark) : toggleTheme;
 
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const [spectrum, setSpectrum] = useState<SpectrumKey>(() => {
+    try {
+      const saved = localStorage.getItem('algorace_landing_spectrum') as SpectrumKey | null;
+      return saved && ['amber', 'cyan', 'violet', 'emerald'].includes(saved) ? saved : 'cyan';
+    } catch {
+      return 'cyan';
+    }
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<WorkbenchTab>('sorting');
@@ -400,6 +421,25 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     }
   }, []);
 
+  const updateSpectrum = useCallback(
+    (next: SpectrumKey) => {
+      setSpectrum(next);
+      play('click');
+      try {
+        localStorage.setItem('algorace_landing_spectrum', next);
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [play]
+  );
+
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || !shellRef.current) return;
+    shellRef.current.style.setProperty('--mx', `${e.clientX}px`);
+    shellRef.current.style.setProperty('--my', `${e.clientY}px`);
+  }, []);
+
   const commandItems = useMemo<CommandItem[]>(
     () => [
       { id: 'sorting', label: 'Sorting Arena', category: 'Arena', shortcut: '1', action: () => handleNavClick('sorting') },
@@ -410,12 +450,16 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       { id: 'quiz', label: 'AlgoGym Drills', category: 'Arena', shortcut: 'Q', action: () => handleNavClick('quiz') },
       { id: 'history', label: 'Benchmarks & Scaling Lab', category: 'Workspace', shortcut: 'H', action: () => handleNavClick('history') },
       { id: 'settings', label: 'Settings & Color Vision', category: 'Workspace', shortcut: 'S', action: () => handleNavClick('settings') },
-      { id: 'theme', label: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode', category: 'Display', shortcut: 'T', action: () => { handleToggleTheme(); setPaletteOpen(false); } },
+      { id: 'theme', label: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode', category: 'Atmosphere', shortcut: 'T', action: () => { handleToggleTheme(); setPaletteOpen(false); } },
+      { id: 'spec-cyan', label: 'Spectrum: Cyber Cyan', category: 'Atmosphere', action: () => { updateSpectrum('cyan'); setPaletteOpen(false); } },
+      { id: 'spec-amber', label: 'Spectrum: Signal Amber', category: 'Atmosphere', action: () => { updateSpectrum('amber'); setPaletteOpen(false); } },
+      { id: 'spec-violet', label: 'Spectrum: Hyper Violet', category: 'Atmosphere', action: () => { updateSpectrum('violet'); setPaletteOpen(false); } },
+      { id: 'spec-emerald', label: 'Spectrum: Matrix Emerald', category: 'Atmosphere', action: () => { updateSpectrum('emerald'); setPaletteOpen(false); } },
       { id: 'sec-workbench', label: 'Jump to Live Sandbox', category: 'Overview', action: () => scrollToSection('workbench') },
       { id: 'sec-execution', label: 'Jump to Code & Scaling Engine', category: 'Overview', action: () => scrollToSection('execution') },
       { id: 'sec-directory', label: 'Jump to Algorithm Directory', category: 'Overview', action: () => scrollToSection('directory') },
     ],
-    [handleNavClick, handleToggleTheme, isDark, scrollToSection]
+    [handleNavClick, handleToggleTheme, isDark, scrollToSection, updateSpectrum]
   );
 
   const filteredCommands = useMemo(() => {
@@ -495,6 +539,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
   }, [isPlayingDp]);
 
   const handleTabClick = (key: WorkbenchTab, cardId: string) => {
+    play('click');
     setActiveTab(key);
     if (viewMode === 'all') {
       document.getElementById(cardId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -524,8 +569,10 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       arr[j + 1] = leftBar;
       swaps += 1;
       setSwappingIds([leftBar.id, rightBar.id]);
+      playToneForValue?.(leftBar.val, 15, 100, 'swap');
     } else {
       setSwappingIds([]);
+      playToneForValue?.(leftBar.val, 15, 100, 'compare');
     }
 
     let nextJ = j + 1;
@@ -559,7 +606,7 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       setComparingIds([]);
       setSwappingIds([]);
     }, 260);
-  }, [sortBars, sortMachine, sortComps, sortSwaps, sortedIds]);
+  }, [sortBars, sortMachine, sortComps, sortSwaps, sortedIds, playToneForValue]);
 
   useEffect(() => {
     if (!isAutoSorting) return;
@@ -620,6 +667,9 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     setSelectedQuizOption(optIdx);
     if (optIdx === currentQuiz.correct) {
       setQuizScore((s) => s + 1);
+      play('winner');
+    } else {
+      play('searchMiss');
     }
   };
 
@@ -687,7 +737,19 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`landing-page lp-shell ${!isDark ? 'light-mode' : ''}`}>
+      <div
+        ref={shellRef}
+        data-spectrum={spectrum}
+        onPointerMove={handlePointerMove}
+        className={`landing-page lp-shell ${!isDark ? 'light-mode' : ''}`}
+      >
+        <div className="lp-atmo-backdrop" aria-hidden="true">
+          <div className="lp-atmo-grid" />
+          <div className="lp-atmo-spotlight" />
+          <div className="lp-atmo-orb lp-orb-primary" />
+          <div className="lp-atmo-orb lp-orb-secondary" />
+        </div>
+
         <a href="#lp-hero" className="lp-skip-link">
           Skip to content
         </a>
@@ -741,10 +803,47 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
             </nav>
 
             <div className="lp-nav-actions">
+              <div className="lp-spectrum-dock" role="group" aria-label="Interface spectrum accent">
+                {SPECTRUM_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    className={`lp-spectrum-orb ${spectrum === opt.key ? 'is-active' : ''}`}
+                    style={{ '--orb-color': opt.swatch } as React.CSSProperties}
+                    onClick={() => updateSpectrum(opt.key)}
+                    title={`Accent: ${opt.label}`}
+                    aria-label={`Select ${opt.label} accent`}
+                    aria-pressed={spectrum === opt.key}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className={`lp-icon-btn ${audioSettings.soundEnabled ? 'is-sound-on' : ''}`}
+                onClick={() => {
+                  const next = !audioSettings.soundEnabled;
+                  setAudioSettings({ soundEnabled: next });
+                  if (next) play('click');
+                }}
+                title={audioSettings.soundEnabled ? 'Mute sound effects' : 'Enable Web Audio synth'}
+                aria-label={audioSettings.soundEnabled ? 'Mute sound effects' : 'Enable Web Audio synth'}
+                aria-pressed={audioSettings.soundEnabled}
+              >
+                {audioSettings.soundEnabled ? (
+                  <Volume2 size={15} aria-hidden="true" />
+                ) : (
+                  <VolumeX size={15} aria-hidden="true" />
+                )}
+              </button>
+
               <button
                 type="button"
                 className="lp-cmd-trigger"
-                onClick={() => setPaletteOpen(true)}
+                onClick={() => {
+                  play('click');
+                  setPaletteOpen(true);
+                }}
                 aria-label="Open command launcher (Ctrl+K)"
               >
                 <Search size={13} aria-hidden="true" />
@@ -962,7 +1061,10 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
             >
-              <h1 className="lp-hero-title">Watch algorithms fight the same data.</h1>
+              <h1 className="lp-hero-title">
+                Watch algorithms{' '}
+                <span className="lp-hero-gradient">fight the same data.</span>
+              </h1>
 
               <p className="lp-hero-lead">
                 Put up to six contenders on the same seed, inspect every comparison and invariant live,
@@ -1017,13 +1119,19 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.48, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             >
-              <Suspense
-                fallback={
-                  <div className="lp-canvas-skeleton" aria-label="Loading live simulator…" />
-                }
-              >
-                <HeroMiniCanvas />
-              </Suspense>
+              <div className="lp-hud-frame">
+                <span className="lp-hud-corner lp-hud-tl" aria-hidden="true" />
+                <span className="lp-hud-corner lp-hud-tr" aria-hidden="true" />
+                <span className="lp-hud-corner lp-hud-bl" aria-hidden="true" />
+                <span className="lp-hud-corner lp-hud-br" aria-hidden="true" />
+                <Suspense
+                  fallback={
+                    <div className="lp-canvas-skeleton" aria-label="Loading live simulator…" />
+                  }
+                >
+                  <HeroMiniCanvas />
+                </Suspense>
+              </div>
             </motion.div>
           </section>
 
@@ -1033,8 +1141,8 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
               <h2 className="lp-section-title">Test drive the engines live</h2>
 
               <div className="lp-workbench-toolbar">
-                <div className="lp-tab-strip" role="tablist" aria-label="Workspace previews">
-                  {WORKBENCH_TABS.map(({ key, label, icon: Icon }) => {
+                <div className="lp-tab-strip lp-futuristic-dock" role="tablist" aria-label="Workspace previews">
+                  {WORKBENCH_TABS.map(({ key, label, icon: Icon }, idx) => {
                     const selected = activeTab === key;
                     return (
                       <button
@@ -1049,12 +1157,16 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
                           <motion.span
                             layoutId="lp-tab-pill"
                             className="lp-tab-pill-bg"
-                            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                          />
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                          >
+                            <span className="lp-tab-laser" aria-hidden="true" />
+                          </motion.span>
                         )}
                         <span className="lp-tab-label">
+                          <span className="lp-tab-index" aria-hidden="true">0{idx + 1}</span>
                           <Icon size={14} aria-hidden="true" />
                           <span>{label}</span>
+                          {selected && <span className="lp-tab-beacon" aria-hidden="true" />}
                         </span>
                       </button>
                     );
@@ -1220,9 +1332,19 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
                                 type="button"
                                 className={`lp-pf-btn ${pathMode === m ? 'is-active' : ''}`}
                                 aria-pressed={pathMode === m}
-                                onClick={() => setPathMode(m)}
+                                onClick={() => {
+                                  play('click');
+                                  setPathMode(m);
+                                }}
                               >
-                                {m.toUpperCase()}
+                                {pathMode === m && (
+                                  <motion.span
+                                    layoutId="lp-pf-pill"
+                                    className="lp-pf-pill-bg"
+                                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                                  />
+                                )}
+                                <span style={{ position: 'relative', zIndex: 1 }}>{m.toUpperCase()}</span>
                               </button>
                             ))}
                           </div>
@@ -1569,22 +1691,35 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
               {/* Left: Synchronized Multi-Language Code Stepper */}
               <div className="lp-proof-card">
                 <div className="lp-proof-header">
-                  <div className="lp-proof-tabs" role="tablist" aria-label="Algorithm implementation">
-                    {(['quicksort', 'bfs', 'knapsack'] as const).map((key) => (
-                      <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        aria-selected={codeAlgo === key}
-                        className={`lp-mini-tab ${codeAlgo === key ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setCodeAlgo(key);
-                          setCodeLine(0);
-                        }}
-                      >
-                        {CODE_DEMO_DATA[key].label}
-                      </button>
-                    ))}
+                  <div className="lp-proof-tabs lp-futuristic-dock" role="tablist" aria-label="Algorithm implementation">
+                    {(['quicksort', 'bfs', 'knapsack'] as const).map((key) => {
+                      const active = codeAlgo === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          className={`lp-mini-tab ${active ? 'is-active' : ''}`}
+                          onClick={() => {
+                            play('click');
+                            setCodeAlgo(key);
+                            setCodeLine(0);
+                          }}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="lp-proof-pill"
+                              className="lp-tab-pill-bg"
+                              transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                            >
+                              <span className="lp-tab-laser" aria-hidden="true" />
+                            </motion.span>
+                          )}
+                          <span className="lp-tab-label">{CODE_DEMO_DATA[key].label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div className="lp-proof-actions">
