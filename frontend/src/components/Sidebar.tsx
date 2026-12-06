@@ -12,10 +12,10 @@ const primaryItems = [
   { id: 'pathfinding', label: 'Pathfinding Arena',   icon: Route,      hotkey: '3' },
   { id: 'dp',          label: 'DP Arena',            icon: Layers,     hotkey: '4' },
   { id: 'trees',       label: 'Tree Arena',          icon: Network,    hotkey: '5' },
-  { id: 'quiz',        label: 'AlgoGym Arena',       icon: Trophy,     hotkey: 'Q' },
 ] as const;
 
 const utilityItems = [
+  { id: 'quiz',        label: 'AlgoGym Arena',       icon: Trophy,     hotkey: 'Q' },
   { id: 'history',     label: 'Benchmarks',          icon: History,    hotkey: 'H' },
   { id: 'settings',    label: 'Settings',            icon: Settings,   hotkey: 'S' },
 ] as const;
