@@ -670,8 +670,8 @@ export const DPPage: React.FC = () => {
         onSpeedChange={setSpeed}
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '24px', marginTop: '20px' }}>
-        <section className="panel" style={{ padding: '20px', position: 'relative' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '24px', marginTop: '20px', minWidth: 0 }}>
+        <section className="panel" style={{ padding: '20px', position: 'relative', minWidth: 0, maxWidth: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <strong style={{ fontSize: '1.05rem', color: 'var(--text)' }}>

@@ -64,7 +64,7 @@ export const TreeCanvas = memo(function TreeCanvas({
 
   const renderCanvas = useCallback((targetStep?: TreeStep | TreeSimulationFrame | null, targetTreeType?: string) => {
     const canvas = canvasRef.current;
-    if (!canvas || !isVisibleRef.current) return;
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -115,9 +115,33 @@ export const TreeCanvas = memo(function TreeCanvas({
 
     if (!currentStep || !currentStep.root) {
       ctx.fillStyle = palette.treeEmptyText;
-      ctx.font = '500 14px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.font = currentW < 480
+        ? '500 13px "Inter", -apple-system, BlinkMacSystemFont, sans-serif'
+        : '500 14px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Tree canvas is empty. Enter a value above and click Insert or select a Preset.', currentW / 2, currentH / 2);
+      ctx.textBaseline = 'middle';
+      const emptyText = 'Tree canvas is empty. Enter a value above and click Insert or select a Preset.';
+      if (currentW < 520) {
+        const words = emptyText.split(' ');
+        const lines: string[] = [];
+        let line = '';
+        const maxLineW = Math.max(180, currentW - 32);
+        for (const word of words) {
+          const test = line ? `${line} ${word}` : word;
+          if (ctx.measureText(test).width > maxLineW && line) {
+            lines.push(line);
+            line = word;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+        const lineHeight = 20;
+        const startTextY = currentH / 2 - ((lines.length - 1) * lineHeight) / 2;
+        lines.forEach((l, idx) => ctx.fillText(l, currentW / 2, startTextY + idx * lineHeight));
+      } else {
+        ctx.fillText(emptyText, currentW / 2, currentH / 2);
+      }
       return;
     }
 
@@ -137,7 +161,10 @@ export const TreeCanvas = memo(function TreeCanvas({
     };
 
     const maxDepth = getTreeDepth(root);
-    const vGap = Math.max(48, Math.min(68, (currentH - 90) / Math.max(maxDepth, 3)));
+    const isNarrow = currentW < 480;
+    const nodeRadius = isNarrow ? 17 : 21;
+    const minBranchOffset = isNarrow ? 21 : 28;
+    const vGap = Math.max(46, Math.min(68, (currentH - 90) / Math.max(maxDepth, 3)));
 
     const drawNode = (node: TreeNode | TreeNodeDto, x: number, y: number, offset: number, depth: number) => {
       const nodeVal = getNodeVal(node);
@@ -147,12 +174,12 @@ export const TreeCanvas = memo(function TreeCanvas({
         const nextX = x - offset;
         const nextY = y + vGap;
         ctx.beginPath();
-        ctx.moveTo(x, y + 20);
-        ctx.lineTo(nextX, nextY - 20);
+        ctx.moveTo(x, y + nodeRadius - 1);
+        ctx.lineTo(nextX, nextY - (nodeRadius - 1));
         ctx.strokeStyle = palette.treeEdge;
         ctx.lineWidth = 2;
         ctx.stroke();
-        drawNode(node.left, nextX, nextY, Math.max(offset / 1.9, 28), depth + 1);
+        drawNode(node.left, nextX, nextY, Math.max(offset / 1.95, minBranchOffset), depth + 1);
       }
 
       // Right branch
@@ -160,12 +187,12 @@ export const TreeCanvas = memo(function TreeCanvas({
         const nextX = x + offset;
         const nextY = y + vGap;
         ctx.beginPath();
-        ctx.moveTo(x, y + 20);
-        ctx.lineTo(nextX, nextY - 20);
+        ctx.moveTo(x, y + nodeRadius - 1);
+        ctx.lineTo(nextX, nextY - (nodeRadius - 1));
         ctx.strokeStyle = palette.treeEdge;
         ctx.lineWidth = 2;
         ctx.stroke();
-        drawNode(node.right, nextX, nextY, Math.max(offset / 1.9, 28), depth + 1);
+        drawNode(node.right, nextX, nextY, Math.max(offset / 1.95, minBranchOffset), depth + 1);
       }
 
       // Active / Highlight states
@@ -173,7 +200,7 @@ export const TreeCanvas = memo(function TreeCanvas({
       const isHighlighted = highlightVals.includes(nodeVal);
 
       ctx.beginPath();
-      ctx.arc(x, y, 21, 0, 2 * Math.PI);
+      ctx.arc(x, y, nodeRadius, 0, 2 * Math.PI);
 
       if (currentTreeType === 'red_black') {
         const isRed = node.color === 'RED';
@@ -203,7 +230,9 @@ export const TreeCanvas = memo(function TreeCanvas({
 
       // Text value
       ctx.fillStyle = palette.treeNodeText;
-      ctx.font = 'bold 13px "JetBrains Mono", monospace';
+      ctx.font = isNarrow
+        ? 'bold 11.5px "JetBrains Mono", monospace'
+        : 'bold 13px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${nodeVal}`, x, y);
@@ -214,13 +243,13 @@ export const TreeCanvas = memo(function TreeCanvas({
         const isUnbalanced = Math.abs(bf) > 1;
         ctx.fillStyle = isUnbalanced ? palette.treeBalanceWarn : palette.treeBalanceOk;
         ctx.font = 'bold 11px sans-serif';
-        ctx.fillText(`BF: ${bf}`, x, y - 27);
+        ctx.fillText(`BF: ${bf}`, x, y - (nodeRadius + 6));
       }
     };
 
     const hasChildren = !!(root.left || root.right);
     const startY = hasChildren ? 48 : currentH / 2;
-    drawNode(root, currentW / 2, startY, currentW / 4.2, 1);
+    drawNode(root, currentW / 2, startY, isNarrow ? currentW / 4.4 : currentW / 4.2, 1);
   }, [treeType]);
 
   // Render on step or treeType update

@@ -1895,7 +1895,7 @@ select:focus-visible,
   display: block;
   width: 100%;
   height: 280px;
-  background-color: #0e1015;
+  background-color: var(--color-bg-panel);
 }
 
 .path-canvas {
@@ -2446,7 +2446,11 @@ select:focus-visible,
   margin: 16px 0;
 }
 
-.complexity-grid span {
+.complexity-grid span,
+.complexity-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: 12px 14px;
   border: 1px solid var(--color-border-line);
   border-radius: 12px;
@@ -2454,14 +2458,17 @@ select:focus-visible,
   font-size: 0.85rem;
   font-weight: 500;
   background: rgba(6, 8, 15, 0.08);
+  min-width: 0;
 }
 
-.complexity-grid strong {
+.complexity-grid strong,
+.complexity-grid code {
   display: block;
   color: var(--color-text-primary);
-  font-size: 1.05rem;
-  margin-top: 4px;
+  font-size: 1.02rem;
+  margin-top: 2px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 /* Comparison Matrix Page */
@@ -9062,8 +9069,7 @@ input[type="range"] {
 }
 
 @media (max-width: 420px) {
-  .brand-badge,
-  .hero-canvas-badge {
+  .brand-badge {
     display: none;
   }
 
@@ -10404,17 +10410,19 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
 }
 
 .dp-content-layout {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 24px;
+  min-width: 0;
 }
 
 @media (max-width: 1024px) {
   .dp-content-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -10422,12 +10430,16 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .dp-sidebar-column {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* DP Formula Callout */
@@ -10438,8 +10450,11 @@ input[type="range"] {
   border-radius: 10px;
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   margin-bottom: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .formula-badge {
@@ -10450,17 +10465,23 @@ input[type="range"] {
   padding: 4px 8px;
   border-radius: 6px;
   text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .formula-text {
   font-family: var(--font-mono);
   font-size: 0.95rem;
   color: var(--color-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* DP Matrix Table */
 .dp-grid-wrapper {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--color-bg-panel);
   border: 1px solid var(--color-border-line);
   border-radius: 12px;

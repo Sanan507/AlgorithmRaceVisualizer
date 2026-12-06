@@ -44,6 +44,9 @@ function getStrategyTag(algoName: string): string {
   if (lower.includes('insertion')) return 'O(n²) · Sorted Prefix';
   if (lower.includes('selection')) return 'O(n²) · Min Selection';
   if (lower.includes('bubble')) return 'O(n²) · Adjacent Swap';
+  if (lower.includes('avl')) return 'Self-Balancing Height ±1';
+  if (lower.includes('red-black') || lower.includes('red black')) return 'Red-Black Invariants';
+  if (lower.includes('binary search tree') || lower.includes('bst')) return 'Left < Root < Right';
   if (lower.includes('binary')) return 'O(log n) · Halving';
   if (lower.includes('ternary')) return 'O(log₃ n) · Three-Way Split';
   if (lower.includes('interpolation')) return 'O(log log n) · Value Probe';
@@ -61,9 +64,6 @@ function getStrategyTag(algoName: string): string {
   if (lower.includes('knapsack')) return '0/1 Table Recurrence';
   if (lower.includes('lcs')) return '2D Prefix Subsequence';
   if (lower.includes('edit')) return 'Levenshtein Transitions';
-  if (lower.includes('avl')) return 'Self-Balancing Height ±1';
-  if (lower.includes('red')) return 'Red-Black Invariants';
-  if (lower.includes('binary search tree') || lower.includes('bst')) return 'Left < Root < Right';
   const meta = fallbackCatalog.complexity?.[algoName];
   return meta ? `${meta.average} average` : 'Step Execution';
 }
@@ -131,21 +131,21 @@ export function getStepDetails(
 ): StepDetails {
   const strategy = getStrategyTag(algoName);
   const lowerAlgo = algoName.toLowerCase();
-  const isPathfinding = Boolean(
+  const isTree = /tree|avl|red[- ]black|bst/i.test(algoName);
+  const isPathfinding = !isTree && Boolean(
     /bfs|dfs|dijkstra|a\*|astar|greedy|bellman|jps|path/i.test(algoName) ||
       (curr?.grid !== undefined && curr?.grid !== null) ||
       (curr?.path !== undefined && curr?.path !== null)
   );
-  const isSorting = Boolean(
+  const isSorting = !isTree && Boolean(
     fallbackCatalog.sortingAlgorithms?.includes(algoName) || /sort/i.test(algoName)
   );
-  const isSearching = Boolean(
+  const isSearching = !isTree && Boolean(
     fallbackCatalog.searchingAlgorithms?.includes(algoName) || /search/i.test(algoName)
   );
 
   // 1. Explicit Domain Explanations (DP and Tree arenas)
   if (curr?.explanation && !isPathfinding && !isSorting && !isSearching) {
-    const isTree = /tree/i.test(algoName);
     const isDP = /dp/i.test(algoName) || /knapsack|lcs|edit/i.test(algoName);
 
     let badge = isTree ? 'Tree Step' : isDP ? 'DP Transition' : 'State Step';

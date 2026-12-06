@@ -41,7 +41,7 @@ export const PathCanvas = memo(function PathCanvas({
 
   const renderCanvas = useCallback((targetFrame?: SimulationFrame | null, targetWeights?: number[][] | null) => {
     const canvas = canvasRef.current;
-    if (!canvas || !isVisibleRef.current) return;
+    if (!canvas) return;
     const currentFrame = targetFrame ?? frameRef.current;
     if (!currentFrame || !currentFrame.grid) return;
     const currentWeights = targetWeights ?? weightsRef.current;

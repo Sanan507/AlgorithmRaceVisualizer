@@ -30,7 +30,7 @@ export const SortingCanvas = memo(function SortingCanvas({
 
   const renderCanvas = useCallback((targetFrame?: SimulationFrame | null) => {
     const canvas = canvasRef.current;
-    if (!canvas || !isVisibleRef.current) return;
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
