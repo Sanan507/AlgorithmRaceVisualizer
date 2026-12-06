@@ -1,78 +1,73 @@
 # Visual Design System: AlgoRace
 
-## 🎨 Theme & Atmosphere
-- **Style**: Modern Dark & Light Technical Dashboard
-- **Vibe**: Precision engineering, deep slate environment, refined indigo/emerald indicators, and subtle glassmorphic container cards.
-- **Accessibility**: First-class support for **Deuteranopia** and **Protanopia** color-blind accessible palettes.
+## Theme & Atmosphere
+- **Style**: Swiss Precision Workbench — crisp hairline borders (`1px`), warm alabaster paper in Light mode (`#f6f5f1`) and matte charcoal obsidian in Dark mode (`#0c0d10`), zero heavy neon shadows, and calibrated scientific SVG telemetry.
+- **Dual Polarity**: First-class Light and Dark themes (`data-theme="light" | "dark"`), persisted via `ThemeContext.tsx`.
+- **End-to-End Color Vision Accessibility**: Four synchronized modes (`data-accessibility`) applied uniformly across CSS tokens, `VisualizationLegend`, Settings preview bars, DP matrices, and all HTML5 Canvas renderers (`frontend/src/utils/canvasPalette.ts`):
+  - **Standard (`default`)**: Indigo idle, Amber compare, Vermilion swap, Pink pivot, Emerald sorted.
+  - **Deuteranopia (`deuteranopia`)**: Okabe-Ito red-green safe palette (Deep Blue `#0072b2`, Orange `#e69f00`, Bluish-Teal `#009e73`, Reddish Purple `#cc79a7`).
+  - **Protanopia (`protanopia`)**: Red-blind safe palette (Royal Blue `#2563eb`, Gold Yellow `#eab308`, Cyan-Teal `#06b6d4`, Amber `#f59e0b`).
+  - **High contrast (`high-contrast`)**: WCAG AAA dark high-contrast palette (`#000000` surfaces, `#ffffff` borders, Yellow `#ffff00` compare, Magenta `#ff00ff` swap/pivot, Cyan `#00ffff` sorted).
 
 ---
 
-## 🟢 Color Tokens
+## Core CSS Design Tokens
 
 ```css
 :root {
-  /* Backgrounds */
-  --bg-app: #090d16;
-  --bg-card: rgba(15, 23, 42, 0.75);
-  --bg-card-hover: rgba(30, 41, 59, 0.85);
-  --bg-panel: rgba(11, 11, 30, 0.85);
+  --color-bg-primary: #0c0d10;
+  --color-bg-panel: #12141a;
+  --color-bg-panel-2: #181b22;
+  --color-border-line: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.15);
+  --color-text-primary: #f3f2ee;
+  --color-text-muted: #8b909c;
+  --color-accent-primary: #e04f16;
 
-  /* Accents */
-  --color-primary: #6366f1;   /* Refined Indigo */
-  --color-success: #10b981;   /* Emerald Green */
-  --color-accent: #38bdf8;    /* Sky Blue */
-  --color-warning: #f59e0b;   /* Amber */
-  --color-danger: #ef4444;    /* Rose Red */
-  --color-purple: #a855f7;    /* Royal Purple */
+  /* Semantic Algorithm Visualization Tokens (--viz-*) */
+  --viz-bar: #4f46e5;
+  --viz-compare: #f59e0b;
+  --viz-sorted: #10b981;
+  --viz-pivot: #db2777;
+  --viz-heap: #fb923c;
+  --viz-merge: #0ea5e9;
+}
 
-  /* Text & Borders */
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-glow: rgba(99, 102, 241, 0.25);
-
-  /* Effects */
-  --radius-lg: 14px;
-  --radius-md: 8px;
-  --radius-sm: 6px;
-  --shadow-panel: 0 4px 20px 0 rgba(0, 0, 0, 0.35);
+:root[data-theme='light'] {
+  --color-bg-primary: #f6f5f1;
+  --color-bg-panel: #ffffff;
+  --color-bg-panel-2: #efeee9;
+  --color-border-line: #e2e0d8;
+  --color-text-primary: #141518;
+  --color-accent-primary: #d4460f;
 }
 ```
 
 ---
 
-## ✒️ Typography
-- **Primary Interface**: Inter / Plus Jakarta Sans / Outfit (Clean, legible modern sans-serif).
-- **Data & Telemetry**: JetBrains Mono / Space Grotesk (Tabular numerals for operations count, speed, and timing metrics).
+## Typography
+- **Display & Headings**: `Space Grotesk` (`--font-display`, `--font-heading`)
+- **UI Body & Controls**: `IBM Plex Sans` (`--font-body`)
+- **Telemetry & Code**: `JetBrains Mono` (`--font-mono`) with `tabular-nums` strictly on numeric cells, microsecond runtimes, step counters, Big-O labels, and coordinates.
 
 ---
 
-## 🧩 Component Standards
+## Component Standards
 
-### 1. Race Track & Lane Cards
-- Glassmorphic container (`border-subtle`), rounded corners (`12px`), responsive elevation.
-- **Algorithm State Indicators**:
-  - **Unsorted / Default**: Slate (`#334155`)
-  - **Active Comparison**: Sky Blue (`#38bdf8`)
-  - **Swap / Memory Write**: Amber (`#f59e0b`)
-  - **Pivot / Boundary**: Cyan (`#06b6d4`)
-  - **Sorted / Completed**: Emerald (`#10b981`)
+### 1. Parallel Race Lanes (`LaneCard.tsx` + Canvas Visualizers)
+- Supports `1–6` simultaneous lanes inside responsive multi-column grids.
+- Canvas renderers (`SortingCanvas.tsx`, `SearchCanvas.tsx`, `PathCanvas.tsx`, `TreeCanvas.tsx`, `GymShowdownCanvas.tsx`) resolve their color table via `getCanvasPalette()` with an in-memory `theme:accessibility` cache and observe `data-theme` + `data-accessibility` mutations without layout thrashing.
 
-### 2. Dynamic Programming (DP) Matrix Design
-- **Cell States**:
-  - `Base Case (0)`: Slate border, muted gray text (`#64748b`).
-  - `Active Subproblem Cell`: Amber highlight glow (`#f59e0b`) with formula indicator.
-  - `Contributing Dependent Cells`: Cyan border (`#06b6d4`) with animated curved connection arrows.
-  - `Backtrack Optimal Solution Path`: Emerald fill (`rgba(16, 185, 129, 0.25)`) with bright green boundary (`#10b981`).
+### 2. Step Explanation Workbench (`StepExplanationCard.tsx`)
+- Two-region layout matching `Performance Comparison`:
+  - **Narrative Surface**: Semantic operation badge, complexity strategy hint, lane step counter (`Step X / N`), concrete state action, and algorithmic invariant reason.
+  - **Telemetry Ledger**: Hairline-bordered `2×2` grid of live lane frame metrics (`Comparisons`, `Swaps`/`Writes`, `Explored`, `Frontier`, `Heuristic h`, `Elapsed`).
+- Segmented lane selector + **View Code** deep link aligned in the panel header.
 
-### 3. Tree Data Structures Visual Design
-- **Node Styling**:
-  - Standard BST Node: Indigo outline with slate fill.
-  - AVL Unbalanced Node: Crimson warning pulse (`#ef4444`) with balance factor tag (`BF: +2 / -2`).
-  - Rotation Pivot: Bright Amber glow indicating rotation axis.
-  - Red-Black Tree Nodes: High-contrast Scarlet (`#dc2626`) and Obsidian Slate (`#0f172a`).
-  - Traversal Frontier: Animated glowing ping effect tracking current visit point.
+### 3. Engineered SVG Plots (`PerformanceCharts.tsx` & `BenchmarkCharts.tsx`)
+- Direct SVG data visualizations with calibrated gridlines, hover crosshairs, theoretical reference thresholds (`Opt`, `log2(N)`, `N log N`), and explicit **`Auto` | `0-Origin`** domain scaling.
+- `niceChartMax` / `computeCalibratedDomain` handle both large integer operation counts and sub-millisecond (`µs`) runtimes cleanly.
 
-### 4. Playback & Scrubber Dock
-- Compact, harmonized 38px touch targets on mobile and desktop.
-- Timeline scrubbing with instant seek responsiveness and audio chime feedback.
+### 4. Dynamic Programming & Tree Visuals
+- **DP Matrix (`DPCanvas.tsx`)**: Active state cell (`--viz-dp-active`), source dependency cells (`--viz-dp-dep`), and optimal backtrack path (`--viz-dp-backtrack`) with inline recurrence formula banner.
+- **Trees (`TreeCanvas.tsx`)**: BST, AVL balance factor badges (`BF: ±N` warning/ok), rotation event banners (`LL/RR/LR/RL`), and Red-Black invariant coloring (`--viz-tree-red`, `--viz-tree-black`).

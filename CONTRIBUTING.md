@@ -61,36 +61,51 @@ AlgorithmRaceVisualizer/
 ├── frontend/                                     # React 18 + TypeScript + Vite Client
 │   ├── src/
 │   │   ├── components/                           # Reusable UI & Canvas visualizers
-│   │   │   ├── CanvasVisualizer.tsx              # Hardware 60 FPS sorting canvas
+│   │   │   ├── SortingCanvas.tsx                 # Hardware 60 FPS sorting canvas
+│   │   │   ├── SearchCanvas.tsx                  # Multi-lane search interval & probe canvas
+│   │   │   ├── PathCanvas.tsx                    # 2D grid maze & terrain pathfinding canvas
 │   │   │   ├── DPCanvas.tsx                      # Dynamic Programming matrix table renderer
 │   │   │   ├── TreeCanvas.tsx                    # Hierarchical node & rotation renderer
-│   │   │   ├── PathfindingCanvas.tsx             # 2D grid path exploration canvas
 │   │   │   ├── GymShowdownCanvas.tsx             # Head-to-head showdown simulator
+│   │   │   ├── StepExplanationCard.tsx           # 2-column invariant & step telemetry workbench
+│   │   │   ├── PerformanceComparison.tsx         # Telemetry table & CSV/PNG snapshot export
+│   │   │   ├── PerformanceCharts.tsx             # Execution telemetry & Pareto scatter SVG plots
+│   │   │   ├── BenchmarksDashboard.tsx           # Arena-scoped run analytics & Scaling Lab
+│   │   │   ├── BenchmarkCharts.tsx               # SVG dominance, scaling & asymptotic charts
 │   │   │   ├── ArenaCodeInspector.tsx            # Multi-language synchronized code tracer
 │   │   │   └── Controls.tsx                      # Unified playback & speed scrubber bar
 │   │   ├── data/                                 # Static catalogs & metadata
 │   │   │   ├── fallbackCatalog.ts                # Client fallback algorithms catalog
 │   │   │   ├── algorithmMetadata.ts              # Big-O complexity & pseudocode definitions
 │   │   │   └── gymChallenges.ts                  # Interview bug diagnosis & showdown datasets
+│   │   ├── context/                              # Global React state providers
+│   │   │   ├── ThemeContext.tsx                  # Dark/Light & Color Vision mode provider
+│   │   │   └── AudioContext.tsx                  # Global Web Audio feedback context
 │   │   ├── hooks/                                # Custom React hooks
 │   │   │   ├── usePlayback.ts                    # RAF-synchronized 60 FPS timeline ticker
-│   │   │   ├── useAudio.ts                       # Web Audio API polyphonic acoustic synthesizer
-│   │   │   └── useTheme.ts                       # Dark/Light & accessibility color-blind palettes
+│   │   │   ├── useAudioSettings.ts               # Persisted audio gain & synth settings
+│   │   │   └── useSound.ts                       # Web Audio API polyphonic acoustic synthesizer
 │   │   ├── models/                               # TypeScript API interfaces & simulation types
 │   │   ├── pages/                                # Route pages
-│   │   │   ├── LandingPage.tsx                   # Interactive hero portal & arena launcher
-│   │   │   ├── SortingPage.tsx                   # Head-to-head multi-lane sorting arena
-│   │   │   ├── SearchingPage.tsx                 # Search space elimination arena
-│   │   │   ├── PathfindingPage.tsx               # 2D maze & terrain pathfinding arena
+│   │   │   ├── LandingPage.tsx                   # Interactive overview portal & arena launcher
+│   │   │   ├── SortingPage.tsx                   # Head-to-head 1–6 lane sorting arena
+│   │   │   ├── SearchingPage.tsx                 # 1–6 lane search space elimination arena
+│   │   │   ├── PathfindingPage.tsx               # 1–6 lane 2D maze & terrain pathfinding arena
 │   │   │   ├── DPPage.tsx                        # Dynamic Programming subproblem recurrence arena
 │   │   │   ├── TreesPage.tsx                     # Self-balancing BST / AVL / Red-Black tree arena
-│   │   │   ├── AlgoGymPage.tsx                   # Gamified challenge & bug diagnosis arena
-│   │   │   ├── BenchmarksPage.tsx                # Telemetry dashboard & CSV/PNG export
-│   │   │   └── MatrixPage.tsx                    # Comprehensive algorithm feature comparison matrix
-│   │   ├── services/                             # API client, SSE streaming, & fallback coordinator
-│   │   ├── utils/                                # Pure simulation helpers
-│   │   │   ├── treeSimulator.ts                  # Client-side AVL/BST/RB rotation engine & traversals
-│   │   │   ├── dpUtils.ts                        # Knapsack, LCS, & Edit Distance state solvers
+│   │   │   ├── QuizPage.tsx                      # AlgoGym challenge & bug diagnosis arena
+│   │   │   ├── HistoryPage.tsx                   # Benchmarks & Scaling Lab host page
+│   │   │   └── SettingsPage.tsx                  # Display, Color Vision, defaults & data settings
+│   │   ├── services/                             # API client, SSE streaming, & worker bridge
+│   │   ├── utils/                                # Pure simulation, analytics, and telemetry helpers
+│   │   │   ├── timingPrecision.ts                # Adaptive microbenchmarking & µs rounding
+│   │   │   ├── stepExplainer.ts                  # Per-algorithm invariant & step explainer
+│   │   │   ├── canvasPalette.ts                  # Color Vision aware canvas token cache
+│   │   │   ├── performanceComparison.ts          # Domain scaling, Pareto envelope & CSV formatter
+│   │   │   ├── benchmarkAnalytics.ts             # Percentile telemetry, run diff & replay URLs
+│   │   │   ├── clientPathfindingSimulator.ts     # Client-side pathfinding simulation engine
+│   │   │   ├── treeSimulator.ts                  # Client-side AVL/BST/RB rotation engine
+│   │   │   ├── dpUtils.ts                        # Knapsack, LCS, & Edit Distance solvers
 │   │   │   └── arrayParser.ts                    # Custom dataset tokenizer & validator
 │   │   └── workers/                              # Background Web Workers
 │   │       └── simulationWorker.ts               # Off-thread sorting & searching simulation engine

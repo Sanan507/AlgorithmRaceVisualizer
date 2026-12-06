@@ -1,47 +1,44 @@
 # Product Context & Vision: AlgoRace
 
-## 🎯 Overview & Mission
-**AlgoRace** is an interactive, full-stack computer science engineering platform designed to benchmark, visualize, and race algorithms head-to-head in real time.
+## Overview & Mission
+**AlgoRace** is an interactive, full-stack computer science engineering platform designed to benchmark, inspect, and race algorithms head-to-head in real time.
 
-By replacing abstract pseudocode and static Big-O notation with concurrent deterministic races, step-by-step memory inspection, and polyphonic audio feedback, AlgoRace transforms algorithmic learning and software engineering diagnostics into an intuitive, empirical experience.
-
----
-
-## 👥 Target Audience
-1. **Software Engineers & CS Students**: Deepening intuition for time/space complexity, cache locality, and algorithmic trade-offs across realistic and adversarial data distributions.
-2. **Technical Interview Candidates**: Practicing live race predictions, boundary condition inspection, and diagnostic bug hunts on famous algorithmic traps.
-3. **Computer Science Educators & Tech Content Creators**: Demonstrating algorithm efficiency, operation counts, and traversal dynamics live in classrooms, technical blogs, and conference talks via embeddable interactive widgets.
+By replacing static textbook complexity charts with concurrent deterministic races, per-step invariant explanations, sub-millisecond timing telemetry, and interactive scaling labs, AlgoRace turns asymptotic theory into measurable engineering evidence.
 
 ---
 
-## 🏛️ Core Product Arenas
-
-### 1. 📊 Head-to-Head Multi-Lane Sorting Arena
-- Race up to 4 algorithms simultaneously on identical random, nearly sorted, reversed, gaussian, or custom datasets.
-- Telemetry captures comparisons, in-place swaps, memory writes, and microsecond timings with live leaderboard rankings.
-
-### 2. 🗺️ 2D Grid Pathfinding Arena
-- Interactive maze exploration with weighted terrain (Mud, Water) and dynamic obstacle drawing.
-- Algorithms: A* Search, Dijkstra's Algorithm, Breadth-First Search (BFS), Bidirectional BFS, Greedy Best-First, and Depth-First Search (DFS).
-
-### 3. 🧩 Dynamic Programming (DP) Arena
-- Interactive recurrence matrices with active subproblem cell dependency visualization.
-- Supported classical problems: 0/1 Knapsack, Longest Common Subsequence (LCS), and Edit Distance (Levenshtein).
-
-### 4. 🌲 Tree Data Structures Arena
-- Interactive Binary Search Tree (BST), self-balancing AVL Tree rotations, and Red-Black tree properties.
-- Animated visual traversals: In-order, Pre-order, Post-order, and Level-order (BFS).
-
-### 5. 🔍 Search Space Elimination Arena
-- Benchmarks search heuristics (Linear, Binary, Jump, Exponential, Interpolation Search) with logarithmic space culling visualizations.
-
-### 6. 🏆 AlgoGym & Diagnostic Arena
-- Gamified challenge mode featuring *Predict the Winner* showdowns, *Spot the Bug* diagnostic challenges, and persistent Elo developer ratings.
+## Target Audience
+1. **Software Engineers & CS Students**: Building intuition for operation counts, constant factors, spatial pruning, and worst-case behavior across distributions.
+2. **Technical Interview Candidates**: Drilling complexity pitfalls, adversarial edge cases, and diagnostic bug hunts in AlgoGym.
+3. **CS Educators & Technical Writers**: Embedding live interactive benchmarks directly inside tutorials, course pages, and blogs via `?embed=true`.
 
 ---
 
-## 🚀 Strategic Product Principles
-1. **Deterministic Empirical Parity**: Algorithms race on identical PRNG seeds and identical maze topographies, ensuring benchmarks reflect genuine algorithmic mechanics.
-2. **Hardware 60 FPS Fidelity**: Visual rendering utilizes direct HTML5 Canvas contexts with sub-pixel optimization, avoiding DOM overhead even on datasets exceeding 10,000 elements.
-3. **Zero-Friction Sharing & Embeddability**: Every parameter, custom array, and algorithm combination is serializable into deep-link URLs and embeddable into technical articles via `?embed=true`.
-4. **Resilient Dual-Execution Architecture**: Offline Web Workers mirror server-side Spring Boot simulations, guaranteeing continuous operation regardless of backend connectivity.
+## Core Product Workspaces
+
+### 1. Head-to-Head Multi-Lane Sorting Arena (`1–6` Lanes)
+- Race up to **6 sorting algorithms** side-by-side on identical arrays (`Random`, `Nearly Sorted`, `Reversed`, `Few Unique`, `Custom`, CSV upload, or Math Suite distributions).
+- Telemetry tracks comparisons, swaps/writes, microsecond execution time, Sortedness %, and Pareto work trade-offs.
+
+### 2. Search Space Elimination Arena (`1–6` Lanes, 6 Algorithms)
+- Compares **Linear, Binary, Jump, Exponential, Interpolation, and Ternary Search** simultaneously with highlighted active intervals, pruned candidates, comparisons vs. $\log_2(N)$, and sub-millisecond runtime plots.
+
+### 3. 2D Grid Pathfinding Arena (`1–6` Lanes, 7 Catalog Algorithms + 9 Mazes)
+- Compares **A\* Search, Dijkstra, BFS, DFS, Bidirectional BFS, Greedy Best-First, and Bellman-Ford** on editable mazes with painted Walls, Start, Target, and Weighted Terrain (`Mud 3×`, `Water 5×`, `Forest 8×`, `Mountain 15×`).
+
+### 4. Dynamic Programming & Tree Data Structures Arenas
+- **DP Arena**: Interactive recurrence tables with live formula evaluation and backtracking for **0/1 Knapsack**, **Longest Common Subsequence (LCS)**, and **Edit Distance**.
+- **Tree Arena**: Live insertions, searches, **BST**, self-balancing **AVL rotations (`LL`, `RR`, `LR`, `RL`)**, **Red-Black recoloring**, and animated traversals (`In-Order`, `Pre-Order`, `Post-Order`, `Level-Order`).
+
+### 5. Utility Workspaces (`AlgoGym`, `Benchmarks`, `Settings`)
+- **AlgoGym Arena**: *Predict the Winner*, *Spot the Bug*, *Procedural Infinite*, and *Daily Challenge* modes with persisted Elo rating and streaks.
+- **Benchmarks**: Strictly arena-scoped historical analytics (`Runs` + `Scaling Lab`), P50/P95 latency & work percentiles, side-by-side Run Comparison Diff, sample datasets, Replay links, and JSON/CSV import & export.
+- **Settings**: Theme (`Light` / `Dark`), end-to-end **Color Vision** accessibility modes (`Standard`, `Deuteranopia`, `Protanopia`, `High contrast`), Reduce motion, default playback speed/array size/auto-recording preferences, Web Audio faders, and live backend health status.
+
+---
+
+## Strategic Product Principles
+1. **Deterministic Empirical Parity**: Contenders run on identical PRNG seeds, array inputs, and grid obstacles.
+2. **Sub-Millisecond Accuracy**: Adaptive microbenchmarks avoid browser timer quantization, reporting accurate microseconds (`µs`) alongside operation counts.
+3. **Resilient Dual-Execution**: Web Workers and client pathfinding/tree/DP simulators mirror the Java 21 Spring Boot backend seamlessly when running standalone or offline.
+4. **Accessible by Default**: Full WCAG focus states, keyboard navigation shortcuts, reduced motion support, and Okabe-Ito colorblind-safe visualization tokens.
