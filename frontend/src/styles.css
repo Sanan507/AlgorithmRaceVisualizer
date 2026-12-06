@@ -3418,7 +3418,7 @@ select:focus-visible,
 }
 
 .perf-outcome-bar--winner {
-  border-left: 3px solid var(--color-accent-primary);
+  border-color: var(--color-border-strong);
 }
 
 .perf-outcome-lead {
@@ -4396,7 +4396,6 @@ select:focus-visible,
   margin-bottom: 20px;
   background: var(--color-bg-panel);
   border: 1px solid var(--color-border-strong);
-  border-left: 3px solid var(--color-accent-primary);
   border-radius: 8px;
   box-shadow: none;
   animation: none;
@@ -9861,34 +9860,34 @@ input[type="range"] {
    ═══════════════════════════════════════════════════════════════ */
 .step-inspector-card,
 .algobot-card {
-  background: var(--color-bg-panel, #ffffff);
-  border: 1px solid var(--color-border-line, #e2e8f0);
-  border-radius: 16px;
-  padding: 16px 20px;
+  background: var(--color-bg-panel);
+  border: 1px solid var(--color-border-line);
+  border-radius: 10px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease;
 }
 
 .step-inspector-card:hover,
 .algobot-card:hover {
-  border-color: rgba(252, 109, 38, 0.35);
-  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.2), 0 0 18px rgba(252, 109, 38, 0.12);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card);
 }
 
 :root[data-theme='dark'] .step-inspector-card,
 :root[data-theme='dark'] .algobot-card {
-  background: var(--color-bg-panel, #0f172a);
-  border-color: var(--color-border-line, rgba(255, 255, 255, 0.08));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  background: var(--color-bg-panel);
+  border-color: var(--color-border-line);
+  box-shadow: var(--shadow-card);
 }
 
 :root[data-theme='dark'] .step-inspector-card:hover,
 :root[data-theme='dark'] .algobot-card:hover {
-  border-color: rgba(252, 109, 38, 0.4);
-  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.5), 0 0 20px rgba(252, 109, 38, 0.15);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card);
 }
 
 .step-inspector-header,
@@ -9905,38 +9904,46 @@ input[type="range"] {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .step-inspector-title,
 .algobot-title {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--color-text-primary, #0f172a);
+  font-family: var(--font-heading);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
   margin: 0;
+  letter-spacing: -0.01em;
 }
 
 :root[data-theme='dark'] .step-inspector-title,
 :root[data-theme='dark'] .algobot-title {
-  color: #f8fafc;
+  color: var(--color-text-primary);
 }
 
 .step-inspector-counter,
 .algobot-badge {
-  font-size: 0.76rem;
-  font-weight: 500;
-  color: var(--color-text-muted, #64748b);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 :root[data-theme='dark'] .step-inspector-counter,
 :root[data-theme='dark'] .algobot-badge {
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 .step-inspector-op-pill {
-  font-size: 0.72rem;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--color-bg-panel-2);
+  border: 1px solid var(--color-border-line);
 }
 
 .op-init {
@@ -10045,48 +10052,49 @@ input[type="range"] {
 
 .step-inspector-lanes,
 .algobot-lane-selector {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  background: var(--color-bg-panel-2, #f1f5f9);
-  padding: 3px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border-line, #e2e8f0);
+  gap: 2px;
+  background: var(--color-bg-panel-2);
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-line);
 }
 
 :root[data-theme='dark'] .step-inspector-lanes,
 :root[data-theme='dark'] .algobot-lane-selector {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--color-bg-panel-2);
+  border-color: var(--color-border-line);
 }
 
 .step-inspector-lane-btn,
 .algobot-lane-btn {
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: 4px;
   border: none;
   background: transparent;
-  color: var(--color-text-muted, #64748b);
-  font-size: 0.78rem;
-  font-weight: 500;
+  color: var(--color-text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .step-inspector-lane-btn:hover,
 .algobot-lane-btn:hover {
-  color: var(--color-text-primary, #0f172a);
+  color: var(--color-text-primary);
 }
 
 :root[data-theme='dark'] .step-inspector-lane-btn:hover,
 :root[data-theme='dark'] .algobot-lane-btn:hover {
-  color: #f8fafc;
+  color: var(--color-text-primary);
 }
 
 .step-inspector-lane-btn.active,
 .algobot-lane-btn.active {
-  background: var(--color-accent-primary, #fc6d26);
-  color: #ffffff;
+  background: var(--color-bg-panel);
+  color: var(--color-accent-primary);
   font-weight: 600;
 }
 
@@ -10095,46 +10103,46 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 12px;
+  padding: 5px 10px;
   border-radius: 6px;
-  border: 1px solid var(--color-border-line, rgba(15, 23, 42, 0.14));
-  background: var(--color-bg-panel, #ffffff);
-  color: var(--color-text-primary, #0f172a);
-  font-size: 0.78rem;
+  border: 1px solid var(--color-border-line);
+  background: var(--color-bg-panel);
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: all 0.2s ease;
+  box-shadow: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
 :root[data-theme='light'] .step-inspector-code-btn,
 :root[data-theme='light'] .algobot-action-btn {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.14);
-  color: #334155;
+  background: var(--color-bg-panel);
+  border-color: var(--color-border-line);
+  color: var(--color-text-secondary);
 }
 
 :root[data-theme='light'] .step-inspector-code-btn:hover,
 :root[data-theme='light'] .algobot-action-btn:hover {
-  background: #f8fafc;
-  border-color: #fc6d26;
-  color: #fc6d26;
-  box-shadow: 0 2px 8px rgba(252, 109, 38, 0.15);
+  background: var(--color-bg-panel-2);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+  box-shadow: none;
 }
 
 :root[data-theme='dark'] .step-inspector-code-btn,
 :root[data-theme='dark'] .algobot-action-btn {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #94a3b8;
+  background: var(--color-bg-panel);
+  border-color: var(--color-border-line);
+  color: var(--color-text-secondary);
   box-shadow: none;
 }
 
 :root[data-theme='dark'] .step-inspector-code-btn:hover,
 :root[data-theme='dark'] .algobot-action-btn:hover {
-  background: rgba(252, 109, 38, 0.15);
-  border-color: #fc6d26;
-  color: #ffffff;
+  background: var(--color-bg-panel-2);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
 }
 
 .step-inspector-content,
@@ -10178,21 +10186,21 @@ input[type="range"] {
 .step-inspector-context-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 8px 18px;
   flex-wrap: wrap;
-  margin-top: 4px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--color-border-line, #e2e8f0);
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-line);
 }
 
 :root[data-theme='dark'] .step-inspector-context-strip {
-  border-top-color: rgba(255, 255, 255, 0.08);
+  border-top-color: var(--color-border-line);
 }
 
 .step-inspector-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-size: 0.76rem;
 }
 
@@ -10201,20 +10209,21 @@ input[type="range"] {
 }
 
 .step-inspector-pill-k {
-  color: var(--color-text-muted, #64748b);
+  color: var(--color-text-muted);
   font-weight: 500;
   font-family: var(--font-body);
 }
 
 .step-inspector-pill-v {
-  color: var(--color-text-primary, #0f172a);
+  color: var(--color-text-primary);
   font-weight: 600;
-  font-family: var(--font-body);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
 }
 
 :root[data-theme='dark'] .step-inspector-pill-v {
-  color: #f1f5f9;
+  color: var(--color-text-primary);
 }
 
 

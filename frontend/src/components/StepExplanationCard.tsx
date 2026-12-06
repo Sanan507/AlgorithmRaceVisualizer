@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import type { RaceLaneResponse, SimulationFrame } from '../models/types';
-import { Code, Activity } from 'lucide-react';
+import { Code } from 'lucide-react';
 import { SORTING_META } from '../data/algorithmMetadata';
 import { fallbackCatalog } from '../data/fallbackCatalog';
 
@@ -87,13 +86,13 @@ function getStepDetails(
       : 'Evaluating subproblem state by combining previously memoized optimal values.';
 
     if (/rotat/i.test(curr.explanation)) {
-      reason = 'Rebalancing subtree via local pointer manipulation to maintain O(log N) depth.';
+      reason = 'Rebalancing subtree via local pointer rotation to preserve O(log N) height.';
     } else if (isDP && /knapsack/i.test(algoName)) {
-      reason = 'Comparing taking vs skipping current item: dp[i][w] = max(dp[i-1][w], dp[i-1][w-wt] + val).';
+      reason = 'Comparing excluding vs. including item: dp[i][w] = max(dp[i-1][w], dp[i-1][w-wt] + val).';
     } else if (isDP && /lcs/i.test(algoName)) {
-      reason = 'Matching characters extend subsequence length by 1; mismatches inherit max from adjacent cells.';
+      reason = 'Matching characters extend the diagonal subsequence; mismatches carry the max adjacent score.';
     } else if (isDP && /edit/i.test(algoName)) {
-      reason = 'Choosing minimum operations between insertion, deletion, and replacement for prefix substrings.';
+      reason = 'Taking minimum cost among insert, delete, and replace transitions for current prefixes.';
     }
 
     return {
@@ -101,10 +100,7 @@ function getStepDetails(
       badgeType,
       action: curr.explanation,
       reason,
-      contextPills: [
-        { label: 'Algorithm', value: algoName },
-        { label: 'Step', value: `${frameIndex + 1} of ${totalFrames}` },
-      ],
+      contextPills: [{ label: 'Algorithm', value: algoName }],
     };
   }
 
@@ -113,50 +109,44 @@ function getStepDetails(
     if (isSorting) {
       const size = curr?.array?.length ?? 0;
       return {
-        badge: 'Initialize',
+        badge: 'Ready',
         badgeType: 'init',
-        action: `Ready to sort ${size} elements with ${algoName}.`,
-        reason: 'Initial dataset is loaded in memory. Starting pointers and loop bounds are initialized.',
-        contextPills: [
-          { label: 'Dataset', value: `${size} elements` },
-          { label: 'Status', value: 'Ready to race' },
-        ],
+        action: `${size} elements loaded for ${algoName}.`,
+        reason: 'Initial array state captured before comparisons and swaps begin.',
+        contextPills: [{ label: 'Dataset', value: `${size} items` }],
       };
     }
 
     if (isSearching) {
       const size = curr?.array?.length ?? 0;
       return {
-        badge: 'Initialize',
+        badge: 'Ready',
         badgeType: 'init',
-        action: `Ready to search for ${target !== undefined ? target : 'target'} across ${size} elements with ${algoName}.`,
-        reason: 'Dataset and search interval loaded. Pointers set to initial bounds.',
+        action: `Search space of ${size} elements primed for target ${target !== undefined ? target : ''}.`,
+        reason: 'Initial index bounds positioned at full array range.',
         contextPills: [
-          { label: 'Dataset', value: `${size} elements` },
-          { label: 'Target', value: String(target ?? '') },
+          { label: 'Dataset', value: `${size} items` },
+          { label: 'Target', value: String(target ?? '—') },
         ],
       };
     }
 
     if (isPathfinding) {
       return {
-        badge: 'Initialize',
+        badge: 'Ready',
         badgeType: 'init',
-        action: `Ready to find path with ${algoName}.`,
-        reason: 'Start node and target destination primed. Frontier queue initialized at start coordinates.',
-        contextPills: [
-          { label: 'Algorithm', value: algoName },
-          { label: 'Status', value: 'Ready to race' },
-        ],
+        action: `Grid and frontier queue initialized for ${algoName}.`,
+        reason: 'Start coordinate queued; expanding outward when playback advances.',
+        contextPills: [],
       };
     }
 
     return {
-      badge: 'Initialize',
+      badge: 'Ready',
       badgeType: 'init',
-      action: `Ready to run ${algoName}.`,
-      reason: 'Algorithmic state initialized and primed for execution.',
-      contextPills: [{ label: 'Algorithm', value: algoName }],
+      action: `${algoName} initialized.`,
+      reason: 'State ready for step-by-step execution.',
+      contextPills: [],
     };
   }
 
@@ -166,12 +156,11 @@ function getStepDetails(
       return {
         badge: 'Path Found',
         badgeType: 'done',
-        action: `Target reached! Shortest path contains ${curr.path?.length ?? 0} steps.`,
-        reason: 'Optimal route reconstructed by following parent pointers from target back to start.',
+        action: `Shortest route reached target in ${curr.path?.length ?? 0} steps.`,
+        reason: 'Reconstructed optimal path by backtracking parent pointers from target to start.',
         contextPills: [
           { label: 'Path Length', value: `${curr.path?.length ?? 0} cells` },
           { label: 'Explored', value: `${curr.steps ?? frameIndex + 1} cells` },
-          { label: 'Algorithm', value: algoName },
         ],
       };
     }
@@ -180,12 +169,11 @@ function getStepDetails(
       return {
         badge: 'No Path',
         badgeType: 'done',
-        action: 'Destination unreachable: all routes blocked by walls.',
-        reason: 'Search frontier was exhausted without finding an accessible route to the target.',
+        action: 'Target unreachable — all open corridors exhausted.',
+        reason: 'Frontier emptied without reaching the destination cell.',
         contextPills: [
           { label: 'Explored', value: `${curr.steps ?? frameIndex + 1} cells` },
-          { label: 'Result', value: 'Blocked' },
-          { label: 'Algorithm', value: algoName },
+          { label: 'Outcome', value: 'Blocked' },
         ],
       };
     }
@@ -212,28 +200,28 @@ function getStepDetails(
     const isBFS = /bfs/i.test(algoName);
 
     let badge = 'Frontier Step';
-    let reason = 'Expanding frontier node and evaluating orthogonal neighbors.';
+    let reason = 'Expanding current node and relaxing unvisited orthogonal neighbors.';
     if (isAStar) {
       badge = 'A* Expansion';
-      reason = 'Selecting cell with lowest f(n) = g(n) + h(n), balancing traveled distance with goal heuristic.';
+      reason = 'Popping minimum f(n) = g(n) + h(n), balancing path cost so far with Manhattan heuristic.';
     } else if (isDijkstra) {
       badge = 'Dijkstra Step';
-      reason = 'Settling unvisited cell with minimal cumulative edge weight g(n).';
+      reason = 'Settling lowest cumulative distance g(n) from the priority queue.';
     } else if (isBidi) {
       badge = 'Bidirectional BFS';
-      reason = 'Simultaneously expanding search frontiers from both start and target until frontiers intersect.';
+      reason = 'Advancing forward and reverse breadth-first frontiers until they meet.';
     } else if (isGreedy) {
       badge = 'Greedy Step';
-      reason = 'Expanding node with lowest heuristic distance h(n) directly toward the target.';
+      reason = 'Selecting the frontier cell with smallest heuristic h(n) toward target.';
     } else if (isBFS) {
       badge = 'BFS Wavefront';
-      reason = 'Exploring neighbor cells level by level in concentric wavefronts for fewest grid hops.';
+      reason = 'Scanning equal-depth neighbor waves first to guarantee minimum hop count.';
     } else if (isDFS) {
       badge = 'DFS Exploration';
-      reason = 'Deeply traversing active corridor until a wall or dead end is reached.';
+      reason = 'Advancing down current corridor until blocked, then backtracking.';
     }
 
-    let action = `Exploring grid: ${exploredNum} cells evaluated.`;
+    let action = `Evaluated ${exploredNum} grid cells.`;
     if (curr?.status && !curr.status.startsWith('Ready') && curr.status !== 'Running') {
       action = curr.status;
     }
@@ -244,7 +232,6 @@ function getStepDetails(
     if (frontierCount > 0) {
       pills.push({ label: 'Frontier', value: `${frontierCount} cells` });
     }
-    pills.push({ label: 'Algorithm', value: algoName });
 
     return {
       badge,
@@ -433,7 +420,6 @@ function getStepDetails(
       contextPills: [
         ...(curr.comparisons !== undefined ? [{ label: 'Comparisons', value: String(curr.comparisons) }] : []),
         ...(curr.swaps !== undefined ? [{ label: 'Swaps', value: String(curr.swaps) }] : []),
-        { label: 'Algorithm', value: algoName },
       ],
     };
   }
@@ -542,30 +528,35 @@ export function StepExplanationCard({
   const safeSelectedLane = lanes.length > 0 ? Math.min(selectedLane, lanes.length - 1) : 0;
 
   const activeLaneObj = lanes[safeSelectedLane] ?? (algorithmName ? { name: algorithmName } : null);
-  const activeFrameObj = activeFrames[safeSelectedLane] ?? frame ?? null;
-
-  if (!activeFrameObj && !activeLaneObj) return null;
-
+  const laneFrames = activeLaneObj?.frames;
+  const laneTotalFrames =
+    laneFrames && laneFrames.length > 0 ? laneFrames.length : Math.max(1, totalFrames);
+  const effectiveFrameIdx = Math.max(0, Math.min(frameIndex, laneTotalFrames - 1));
+  const fallbackFrame =
+    laneFrames && laneFrames.length > 0 ? laneFrames[effectiveFrameIdx] : null;
+  const activeFrameObj = activeFrames[safeSelectedLane] ?? fallbackFrame ?? frame ?? null;
   const currentAlgoName = activeLaneObj?.name || algorithmName || 'Algorithm';
 
   const prevFrameObj = useMemo(() => {
-    if (activeLaneObj?.frames && activeLaneObj.frames.length > 0) {
-      const prevIdx = Math.max(0, Math.min(frameIndex - 1, activeLaneObj.frames.length - 1));
-      return activeLaneObj.frames[prevIdx];
+    if (laneFrames && laneFrames.length > 0) {
+      const prevIdx = Math.max(0, Math.min(effectiveFrameIdx - 1, laneFrames.length - 1));
+      return laneFrames[prevIdx];
     }
     return null;
-  }, [activeLaneObj, frameIndex]);
+  }, [laneFrames, effectiveFrameIdx]);
 
   const details = useMemo(() => {
     return getStepDetails(
       currentAlgoName,
       activeFrameObj,
       prevFrameObj,
-      frameIndex,
-      totalFrames,
+      effectiveFrameIdx,
+      laneTotalFrames,
       target
     );
-  }, [currentAlgoName, activeFrameObj, prevFrameObj, frameIndex, totalFrames, target]);
+  }, [currentAlgoName, activeFrameObj, prevFrameObj, effectiveFrameIdx, laneTotalFrames, target]);
+
+  if (!activeFrameObj && !activeLaneObj) return null;
 
   const handleOpenCodeInspector = () => {
     if (onOpenCodeInspector) {
@@ -578,78 +569,65 @@ export function StepExplanationCard({
   };
 
   return (
-    <motion.div 
-      className="step-inspector-card algobot-card"
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ type: 'spring', stiffness: 350, damping: 26 }}
-    >
-      {/* Header Row */}
+    <section className="step-inspector-card" aria-label="Step explanation">
       <div className="step-inspector-header">
         <div className="step-inspector-title-group">
-          <span className="icon-pod icon-pod-xs icon-pod-orange">
-            <Activity size={12} strokeWidth={2.2} />
-          </span>
-          <span className="step-inspector-title">Step Explanation</span>
-          <span className="step-inspector-counter">
-            Step {frameIndex + 1} of {totalFrames}
-          </span>
+          <h3 className="step-inspector-title">Step Explanation</h3>
           <span className={`step-inspector-op-pill op-${details.badgeType}`}>
             {details.badge}
+          </span>
+          <span className="step-inspector-counter">
+            Step {effectiveFrameIdx + 1} / {laneTotalFrames}
           </span>
         </div>
 
         <div className="step-inspector-controls">
           {lanes.length > 1 && (
-            <div className="step-inspector-lanes">
+            <div className="step-inspector-lanes" role="tablist" aria-label="Inspect algorithm lane">
               {lanes.map((lane, index) => (
-                <motion.button
+                <button
                   key={lane.name + index}
                   type="button"
+                  role="tab"
+                  aria-selected={safeSelectedLane === index}
                   className={`step-inspector-lane-btn ${safeSelectedLane === index ? 'active' : ''}`}
                   onClick={() => setSelectedLane(index)}
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
                 >
                   {lane.name}
-                </motion.button>
+                </button>
               ))}
             </div>
           )}
 
           {onOpenCodeInspector && (
-            <motion.button
+            <button
               type="button"
               className="step-inspector-code-btn"
               onClick={handleOpenCodeInspector}
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.95 }}
             >
               <Code size={13} />
-              View Code
-            </motion.button>
+              <span>View Code</span>
+            </button>
           )}
         </div>
       </div>
 
-      {/* Main Action and Explanation */}
       <div className="step-inspector-content">
         <div className="step-inspector-action">{details.action}</div>
         <div className="step-inspector-reason">{details.reason}</div>
       </div>
 
-      {/* Context Pills Strip */}
       {details.contextPills.length > 0 && (
         <div className="step-inspector-context-strip">
           {details.contextPills.map((pill, i) => (
             <div key={pill.label + i} className="step-inspector-pill">
-              <span className="step-inspector-pill-k">{pill.label}:</span>
+              <span className="step-inspector-pill-k">{pill.label}</span>
               <span className="step-inspector-pill-v">{pill.value}</span>
             </div>
           ))}
         </div>
       )}
-    </motion.div>
+    </section>
   );
 }
 
