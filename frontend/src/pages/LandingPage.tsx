@@ -1,11 +1,10 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense, useCallback } from 'react';
+import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from '../context/ThemeContext';
 import { AlgoRaceLogo } from '../components/AlgoRaceLogo';
 import {
   BarChart3,
   Binary,
-  AudioWaveform,
-  Shuffle,
   ArrowRight,
   Cpu,
   Layers,
@@ -17,14 +16,16 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Activity,
   Check,
   Compass,
-  Gauge,
   AlertTriangle,
   Star,
   History,
   Settings,
+  Search,
+  StepForward,
+  Code2,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 const HeroMiniCanvas = lazy(() =>
@@ -45,6 +46,9 @@ export type NavigationPage =
   | 'settings';
 
 type WorkbenchTab = 'sorting' | 'pathfinding' | 'dp' | 'quiz';
+type PathAlgoMode = 'bfs' | 'dfs';
+type CodeAlgoKey = 'quicksort' | 'bfs' | 'knapsack';
+type CodeLangKey = 'ts' | 'java' | 'py';
 
 interface Props {
   onNavigate: (page: NavigationPage) => void;
@@ -52,11 +56,24 @@ interface Props {
   setDarkMode?: (val: boolean) => void;
 }
 
+interface SortBarItem {
+  id: number;
+  val: number;
+}
+
 interface QuizQuestion {
   question: string;
   options: string[];
   correct: number;
   explanation: string;
+}
+
+interface CommandItem {
+  id: string;
+  label: string;
+  category: string;
+  shortcut?: string;
+  action: () => void;
 }
 
 const SAMPLE_QUIZ_QUESTIONS: readonly QuizQuestion[] = [
@@ -79,7 +96,7 @@ const SAMPLE_QUIZ_QUESTIONS: readonly QuizQuestion[] = [
     ],
     correct: 1,
     explanation:
-      'Breadth-First Search expands nodes layer by layer in order of distance from the start, guaranteeing the shortest unweighted route in O(V + E).',
+      'Breadth-First Search expands nodes layer by layer in distance order, guaranteeing the shortest unweighted route in O(V + E).',
   },
   {
     question:
@@ -115,73 +132,130 @@ const WORKBENCH_TABS: readonly {
   label: string;
   icon: typeof BarChart3;
 }[] = [
-  { key: 'sorting', label: 'Sorting Stepper', icon: BarChart3 },
-  { key: 'pathfinding', label: 'Pathfinding Grid', icon: Compass },
+  { key: 'sorting', label: 'Sorting', icon: BarChart3 },
+  { key: 'pathfinding', label: 'Pathfinding', icon: Compass },
   { key: 'dp', label: 'DP Matrix', icon: Layers },
-  { key: 'quiz', label: 'Complexity Drill', icon: Trophy },
+  { key: 'quiz', label: 'Drills', icon: Trophy },
 ];
 
-const ENGINE_SPEC_ITEMS: readonly {
-  title: string;
-  detail: string;
-  icon: typeof Gauge;
-}[] = [
+const CODE_DEMO_DATA: Record<
+  CodeAlgoKey,
   {
-    title: 'Hardware 60 FPS Canvas',
-    detail:
-      'All bars, grid frontiers, and tree rotations paint directly through Canvas 2D bitmaps without DOM layout thrashing.',
-    icon: Gauge,
+    label: string;
+    states: readonly string[];
+    code: Record<CodeLangKey, readonly string[]>;
+  }
+> = {
+  quicksort: {
+    label: 'Quick Sort',
+    states: [
+      'Select pivot = arr[high] (42)',
+      'Scan partition pointer j across [low..high - 1]',
+      'Swap arr[i] <-> arr[j] when arr[j] <= pivot',
+      'Place pivot into final rank index i + 1',
+      'Recurse concurrently on left and right sub-arrays',
+    ],
+    code: {
+      ts: [
+        'const pivot = arr[high];',
+        'for (let j = low; j < high; j++) {',
+        '  if (arr[j] <= pivot) swap(arr, ++i, j);',
+        '}',
+        'swap(arr, i + 1, high); return i + 1;',
+      ],
+      java: [
+        'int pivot = arr[high];',
+        'for (int j = low; j < high; j++) {',
+        '    if (arr[j] <= pivot) swap(arr, ++i, j);',
+        '}',
+        'swap(arr, i + 1, high); return i + 1;',
+      ],
+      py: [
+        'pivot = arr[high]',
+        'for j in range(low, high):',
+        '    if arr[j] <= pivot: i += 1; swap(arr, i, j)',
+        '# Partition boundary settled at i',
+        'swap(arr, i + 1, high); return i + 1',
+      ],
+    },
   },
-  {
-    title: 'Deterministic Seed Parity',
-    detail:
-      'Up to six contenders execute against identical generated array seeds, maze topologies, and recurrence targets.',
-    icon: Shuffle,
+  bfs: {
+    label: 'BFS Wavefront',
+    states: [
+      'Enqueue start node and mark visited',
+      'Dequeue earliest coordinate from FIFO wave',
+      'Stop immediately when target coordinate matches',
+      'Filter unvisited orthogonal neighbors without walls',
+      'Record parent pointer and push to wave queue',
+    ],
+    code: {
+      ts: [
+        'const queue = [start]; visited.add(start);',
+        'while (queue.length > 0) { const u = queue.shift()!;',
+        '  if (u === target) return tracePath(parent, u);',
+        '  for (const v of neighbors(u)) if (!visited.has(v)) {',
+        '    visited.add(v); parent.set(v, u); queue.push(v); }',
+      ],
+      java: [
+        'Queue<Node> q = new ArrayDeque<>(); q.add(start);',
+        'while (!q.isEmpty()) { Node u = q.poll();',
+        '    if (u.equals(target)) return tracePath(parent, u);',
+        '    for (Node v : neighbors(u)) if (seen.add(v)) {',
+        '        parent.put(v, u); q.add(v); }',
+      ],
+      py: [
+        'q = deque([start]); visited = {start}',
+        'while q: u = q.popleft()',
+        '    if u == target: return trace_path(parent, u)',
+        '    for v in neighbors(u):',
+        '        if v not in visited: visited.add(v); parent[v] = u; q.append(v)',
+      ],
+    },
   },
-  {
-    title: 'Adaptive Microsecond Calibration',
-    detail:
-      'Short simulations run inside calibrated multi-pass timing windows so fast algorithms resolve down to microseconds.',
-    icon: Activity,
+  knapsack: {
+    label: '0/1 Knapsack',
+    states: [
+      'Iterate over candidate item index i = 1..n',
+      'Sweep residual weight capacity w = 1..W',
+      'Carry forward value if item weight exceeds w',
+      'Compare skip vs include branch: dp[i-1][w-wt] + val',
+      'Memoize optimal substructure state dp[i][w]',
+    ],
+    code: {
+      ts: [
+        'for (let i = 1; i <= n; i++) {',
+        '  for (let w = 1; w <= W; w++) {',
+        '    if (wt[i] > w) dp[i][w] = dp[i - 1][w];',
+        '    else dp[i][w] = Math.max(dp[i - 1][w],',
+        '      val[i] + dp[i - 1][w - wt[i]]); }',
+      ],
+      java: [
+        'for (int i = 1; i <= n; i++) {',
+        '    for (int w = 1; w <= W; w++) {',
+        '        if (wt[i] > w) dp[i][w] = dp[i - 1][w];',
+        '        else dp[i][w] = Math.max(dp[i - 1][w],',
+        '            val[i] + dp[i - 1][w - wt[i]]); }',
+      ],
+      py: [
+        'for i in range(1, n + 1):',
+        '    for w in range(1, W + 1):',
+        '        if wt[i] > w: dp[i][w] = dp[i - 1][w]',
+        '        else: dp[i][w] = max(dp[i - 1][w],',
+        '            val[i] + dp[i - 1][w - wt[i]])',
+      ],
+    },
   },
-  {
-    title: 'Logarithmic Acoustic Synthesis',
-    detail:
-      'Web Audio oscillators map element magnitudes across 120 Hz–1200 Hz during active comparisons and swaps.',
-    icon: AudioWaveform,
-  },
-];
+};
 
-const COMPARISON_ROWS: readonly {
-  dimension: string;
-  isolated: string;
-  algorace: string;
-}[] = [
-  {
-    dimension: 'Execution Model',
-    isolated: 'Single algorithm in isolation',
-    algorace: 'Up to 6 lanes racing simultaneously',
-  },
-  {
-    dimension: 'Dataset Parity',
-    isolated: 'Independent unseeded arrays',
-    algorace: 'Shared PRNG seed and identical obstacles',
-  },
-  {
-    dimension: 'Timing Resolution',
-    isolated: 'Rounded millisecond timers',
-    algorace: 'Microsecond calibration and Pareto plots',
-  },
-  {
-    dimension: 'Timeline & Replay',
-    isolated: 'Play and pause only',
-    algorace: 'Frame-by-frame scrub with step ledger',
-  },
-  {
-    dimension: 'Offline Resilience',
-    isolated: 'Fails without backend API',
-    algorace: 'Spring Boot 3.4 API + Web Worker fallback',
-  },
+const INITIAL_SORT_BARS: readonly SortBarItem[] = [
+  { id: 1, val: 58 },
+  { id: 2, val: 24 },
+  { id: 3, val: 82 },
+  { id: 4, val: 34 },
+  { id: 5, val: 94 },
+  { id: 6, val: 63 },
+  { id: 7, val: 18 },
+  { id: 8, val: 76 },
 ];
 
 const INITIAL_GRID_WALLS = (() => {
@@ -208,15 +282,18 @@ const DP_TABLE: readonly number[][] = (() => {
   return table;
 })();
 
-function solveGridPath(walls: boolean[]): { path: number[]; visitedCount: number } {
+function solveGridPath(
+  walls: boolean[],
+  mode: PathAlgoMode
+): { path: number[]; visitedCount: number } {
   const start = 0;
   const target = 48;
-  const queue: number[] = [start];
+  const frontier: number[] = [start];
   const visited = new Set<number>([start]);
   const parent = new Map<number, number>();
 
-  while (queue.length > 0) {
-    const curr = queue.shift()!;
+  while (frontier.length > 0) {
+    const curr = mode === 'bfs' ? frontier.shift()! : frontier.pop()!;
     if (curr === target) {
       const path: number[] = [];
       let trace = target;
@@ -231,16 +308,16 @@ function solveGridPath(walls: boolean[]): { path: number[]; visitedCount: number
     const r = Math.floor(curr / 7);
     const c = curr % 7;
     const candidates: number[] = [];
-    if (r > 0) candidates.push(curr - 7);
+    if (c < 6) candidates.push(curr + 1);
     if (r < 6) candidates.push(curr + 7);
     if (c > 0) candidates.push(curr - 1);
-    if (c < 6) candidates.push(curr + 1);
+    if (r > 0) candidates.push(curr - 7);
 
     for (const next of candidates) {
       if (!walls[next] && !visited.has(next)) {
         visited.add(next);
         parent.set(next, curr);
-        queue.push(next);
+        frontier.push(next);
       }
     }
   }
@@ -254,45 +331,64 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
   const handleToggleTheme = setDarkMode ? () => setDarkMode(!isDark) : toggleTheme;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hoveredNav, setHoveredNav] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<WorkbenchTab>('sorting');
   const [viewMode, setViewMode] = useState<'tabbed' | 'all'>('tabbed');
 
-  // 1. Bubble Sort Stepper state
-  const [sortBars, setSortBars] = useState<number[]>([52, 24, 78, 31, 95, 63, 17, 84]);
+  // Command Palette (Ctrl/Cmd + K)
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState('');
+  const [paletteIndex, setPaletteIndex] = useState(0);
+  const paletteInputRef = useRef<HTMLInputElement | null>(null);
+
+  // 1. Physics Sorting Stepper
+  const [sortBars, setSortBars] = useState<SortBarItem[]>(() => [...INITIAL_SORT_BARS]);
   const [sortMachine, setSortMachine] = useState<{ i: number; j: number; isSorted: boolean }>({
     i: 0,
     j: 0,
     isSorted: false,
   });
-  const [comparingIdxs, setComparingIdxs] = useState<number[]>([]);
-  const [swappingIdxs, setSwappingIdxs] = useState<number[]>([]);
-  const [sortedIdxs, setSortedIdxs] = useState<number[]>([]);
+  const [comparingIds, setComparingIds] = useState<number[]>([]);
+  const [swappingIds, setSwappingIds] = useState<number[]>([]);
+  const [sortedIds, setSortedIds] = useState<number[]>([]);
   const [sortComps, setSortComps] = useState(0);
   const [sortSwaps, setSortSwaps] = useState(0);
   const [isAutoSorting, setIsAutoSorting] = useState(false);
   const clearHighlightTimerRef = useRef<number | null>(null);
 
-  // 2. Interactive 7x7 Pathfinding Grid
+  // 2. Interactive Pathfinding Grid (BFS vs DFS + drag painting)
   const [gridWalls, setGridWalls] = useState<boolean[]>(() => [...INITIAL_GRID_WALLS]);
+  const [pathMode, setPathMode] = useState<PathAlgoMode>('bfs');
+  const paintingModeRef = useRef<boolean | null>(null);
 
-  // 3. Interactive DP Knapsack Cell Inspection
+  // 3. Interactive & Auto-Playing DP Knapsack Matrix
   const [activeDpCell, setActiveDpCell] = useState<{ r: number; c: number }>({ r: 2, c: 3 });
+  const [isPlayingDp, setIsPlayingDp] = useState(false);
 
-  // 4. Interactive Complexity Drill
+  // 4. Interactive Quiz
   const [currentQuizIdx, setCurrentQuizIdx] = useState(0);
   const [selectedQuizOption, setSelectedQuizOption] = useState<number | null>(null);
   const [quizScore, setQuizScore] = useState(0);
 
-  useEffect(() => {
-    return () => {
-      if (clearHighlightTimerRef.current !== null) {
-        window.clearTimeout(clearHighlightTimerRef.current);
-      }
-    };
-  }, []);
+  // 5. Execution Proof Strip: Code Stepper + Scaling N Slider
+  const [codeAlgo, setCodeAlgo] = useState<CodeAlgoKey>('quicksort');
+  const [codeLang, setCodeLang] = useState<CodeLangKey>('ts');
+  const [codeLine, setCodeLine] = useState(0);
+  const [isAutoCode, setIsAutoCode] = useState(true);
+  const [scalingN, setScalingN] = useState(320);
 
-  const scrollToSection = (id: string) => {
+  const handleNavClick = useCallback(
+    (page: NavigationPage) => {
+      setMobileMenuOpen(false);
+      setPaletteOpen(false);
+      onNavigate(page);
+    },
+    [onNavigate]
+  );
+
+  const scrollToSection = useCallback((id: string) => {
     setMobileMenuOpen(false);
+    setPaletteOpen(false);
     if (id === 'lp-hero') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -302,12 +398,101 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
       const top = el.getBoundingClientRect().top + window.scrollY - 76;
       window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }
-  };
+  }, []);
 
-  const handleNavClick = (page: NavigationPage) => {
-    setMobileMenuOpen(false);
-    onNavigate(page);
-  };
+  const commandItems = useMemo<CommandItem[]>(
+    () => [
+      { id: 'sorting', label: 'Sorting Arena', category: 'Arena', shortcut: '1', action: () => handleNavClick('sorting') },
+      { id: 'searching', label: 'Search Arena', category: 'Arena', shortcut: '2', action: () => handleNavClick('searching') },
+      { id: 'pathfinding', label: 'Pathfinding Grid', category: 'Arena', shortcut: '3', action: () => handleNavClick('pathfinding') },
+      { id: 'dp', label: 'DP Matrix Arena', category: 'Arena', shortcut: '4', action: () => handleNavClick('dp') },
+      { id: 'trees', label: 'Tree Balancing Arena', category: 'Arena', shortcut: '5', action: () => handleNavClick('trees') },
+      { id: 'quiz', label: 'AlgoGym Drills', category: 'Arena', shortcut: 'Q', action: () => handleNavClick('quiz') },
+      { id: 'history', label: 'Benchmarks & Scaling Lab', category: 'Workspace', shortcut: 'H', action: () => handleNavClick('history') },
+      { id: 'settings', label: 'Settings & Color Vision', category: 'Workspace', shortcut: 'S', action: () => handleNavClick('settings') },
+      { id: 'theme', label: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode', category: 'Display', shortcut: 'T', action: () => { handleToggleTheme(); setPaletteOpen(false); } },
+      { id: 'sec-workbench', label: 'Jump to Live Sandbox', category: 'Overview', action: () => scrollToSection('workbench') },
+      { id: 'sec-execution', label: 'Jump to Code & Scaling Engine', category: 'Overview', action: () => scrollToSection('execution') },
+      { id: 'sec-directory', label: 'Jump to Algorithm Directory', category: 'Overview', action: () => scrollToSection('directory') },
+    ],
+    [handleNavClick, handleToggleTheme, isDark, scrollToSection]
+  );
+
+  const filteredCommands = useMemo(() => {
+    const q = paletteQuery.trim().toLowerCase();
+    if (!q) return commandItems;
+    return commandItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
+    );
+  }, [commandItems, paletteQuery]);
+
+  // Global Ctrl/Cmd + K Command Palette Binding
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => {
+          const next = !prev;
+          if (next) {
+            setPaletteQuery('');
+            setPaletteIndex(0);
+          }
+          return next;
+        });
+      } else if (e.key === 'Escape' && paletteOpen) {
+        e.preventDefault();
+        setPaletteOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [paletteOpen]);
+
+  useEffect(() => {
+    if (paletteOpen) {
+      window.setTimeout(() => paletteInputRef.current?.focus(), 40);
+    }
+  }, [paletteOpen]);
+
+  useEffect(() => {
+    const stopPainting = () => {
+      paintingModeRef.current = null;
+    };
+    window.addEventListener('pointerup', stopPainting);
+    return () => window.removeEventListener('pointerup', stopPainting);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clearHighlightTimerRef.current !== null) {
+        window.clearTimeout(clearHighlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Live Code Line Stepper interval
+  useEffect(() => {
+    if (!isAutoCode) return;
+    const timer = window.setInterval(() => {
+      setCodeLine((prev) => (prev + 1) % 5);
+    }, 1350);
+    return () => window.clearInterval(timer);
+  }, [isAutoCode]);
+
+  // DP Auto-Player interval
+  useEffect(() => {
+    if (!isPlayingDp) return;
+    const timer = window.setInterval(() => {
+      setActiveDpCell((prev) => {
+        if (prev.c < 5) return { r: prev.r, c: prev.c + 1 };
+        if (prev.r < 4) return { r: prev.r + 1, c: 0 };
+        setIsPlayingDp(false);
+        return { r: 4, c: 5 };
+      });
+    }, 520);
+    return () => window.clearInterval(timer);
+  }, [isPlayingDp]);
 
   const handleTabClick = (key: WorkbenchTab, cardId: string) => {
     setActiveTab(key);
@@ -316,9 +501,10 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     }
   };
 
+  // Physics-keyed Sorting Stepper
   const stepSort = useCallback(() => {
     if (sortMachine.isSorted) {
-      setSortedIdxs(sortBars.map((_, idx) => idx));
+      setSortedIds(sortBars.map((b) => b.id));
       setIsAutoSorting(false);
       return;
     }
@@ -327,18 +513,19 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     const { i, j } = sortMachine;
     const comps = sortComps + 1;
     let swaps = sortSwaps;
-    const newSorted = [...sortedIdxs];
+    const newSorted = [...sortedIds];
 
-    setComparingIdxs([j, j + 1]);
+    const leftBar = arr[j];
+    const rightBar = arr[j + 1];
+    setComparingIds([leftBar.id, rightBar.id]);
 
-    if (arr[j] > arr[j + 1]) {
-      const temp = arr[j];
-      arr[j] = arr[j + 1];
-      arr[j + 1] = temp;
+    if (leftBar.val > rightBar.val) {
+      arr[j] = rightBar;
+      arr[j + 1] = leftBar;
       swaps += 1;
-      setSwappingIdxs([j, j + 1]);
+      setSwappingIds([leftBar.id, rightBar.id]);
     } else {
-      setSwappingIdxs([]);
+      setSwappingIds([]);
     }
 
     let nextJ = j + 1;
@@ -346,14 +533,14 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     let isDone = false;
 
     if (nextJ >= arr.length - 1 - i) {
-      newSorted.push(arr.length - 1 - i);
+      newSorted.push(arr[arr.length - 1 - i].id);
       nextJ = 0;
       nextI = i + 1;
     }
 
     if (nextI >= arr.length - 1) {
-      for (let k = 0; k < arr.length; k++) {
-        if (!newSorted.includes(k)) newSorted.push(k);
+      for (const item of arr) {
+        if (!newSorted.includes(item.id)) newSorted.push(item.id);
       }
       isDone = true;
       setIsAutoSorting(false);
@@ -362,23 +549,23 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     setSortBars(arr);
     setSortComps(comps);
     setSortSwaps(swaps);
-    setSortedIdxs(newSorted);
+    setSortedIds(newSorted);
     setSortMachine({ i: nextI, j: nextJ, isSorted: isDone });
 
     if (clearHighlightTimerRef.current !== null) {
       window.clearTimeout(clearHighlightTimerRef.current);
     }
     clearHighlightTimerRef.current = window.setTimeout(() => {
-      setComparingIdxs([]);
-      setSwappingIdxs([]);
-    }, 240);
-  }, [sortBars, sortMachine, sortComps, sortSwaps, sortedIdxs]);
+      setComparingIds([]);
+      setSwappingIds([]);
+    }, 260);
+  }, [sortBars, sortMachine, sortComps, sortSwaps, sortedIds]);
 
   useEffect(() => {
     if (!isAutoSorting) return;
     const timer = window.setInterval(() => {
       stepSort();
-    }, 320);
+    }, 340);
     return () => window.clearInterval(timer);
   }, [isAutoSorting, stepSort]);
 
@@ -387,21 +574,25 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     if (clearHighlightTimerRef.current !== null) {
       window.clearTimeout(clearHighlightTimerRef.current);
     }
-    const fresh = Array.from({ length: 8 }, () => Math.floor(Math.random() * 80) + 15);
+    const fresh: SortBarItem[] = Array.from({ length: 8 }, (_, idx) => ({
+      id: idx + 1,
+      val: Math.floor(Math.random() * 78) + 18,
+    }));
     setSortBars(fresh);
     setSortMachine({ i: 0, j: 0, isSorted: false });
-    setComparingIdxs([]);
-    setSwappingIdxs([]);
-    setSortedIdxs([]);
+    setComparingIds([]);
+    setSwappingIds([]);
+    setSortedIds([]);
     setSortComps(0);
     setSortSwaps(0);
   };
 
-  const toggleGridWall = (idx: number) => {
+  const setWallState = (idx: number, wall: boolean) => {
     if (idx === 0 || idx === 48) return;
     setGridWalls((prev) => {
+      if (prev[idx] === wall) return prev;
       const next = [...prev];
-      next[idx] = !next[idx];
+      next[idx] = wall;
       return next;
     });
   };
@@ -419,8 +610,8 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
   };
 
   const { path: computedPath, visitedCount } = useMemo(
-    () => solveGridPath(gridWalls),
-    [gridWalls]
+    () => solveGridPath(gridWalls, pathMode),
+    [gridWalls, pathMode]
   );
 
   const currentQuiz = SAMPLE_QUIZ_QUESTIONS[currentQuizIdx];
@@ -437,863 +628,1462 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     setCurrentQuizIdx((prev) => (prev + 1) % SAMPLE_QUIZ_QUESTIONS.length);
   };
 
+  // Scaling SVG Math Calculations (calibrated exact bounds)
+  const scalingMetrics = useMemo(() => {
+    const n = scalingN;
+    const nLogN = Math.round(n * Math.log2(Math.max(2, n)));
+    const nSquared = n * n;
+    const speedup = (nSquared / Math.max(1, nLogN)).toFixed(1);
+    return { n, nLogN, nSquared, speedup };
+  }, [scalingN]);
+
+  const scalingPlotGeometry = useMemo(() => {
+    const W = 440;
+    const H = 220;
+    const padL = 48;
+    const padR = 16;
+    const padT = 18;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const maxN = 1000;
+    const maxOps = 1000 * 1000;
+
+    const toX = (n: number) => padL + ((n - 10) / (maxN - 10)) * plotW;
+    const toY = (ops: number) => padT + plotH - (Math.sqrt(ops) / Math.sqrt(maxOps)) * plotH;
+
+    const buildPath = (fn: (n: number) => number) => {
+      const pts: string[] = [];
+      for (let n = 10; n <= 1000; n += 30) {
+        pts.push(`${n === 10 ? 'M' : 'L'}${toX(n).toFixed(1)},${toY(fn(n)).toFixed(1)}`);
+      }
+      pts.push(`L${toX(1000).toFixed(1)},${toY(fn(1000)).toFixed(1)}`);
+      return pts.join(' ');
+    };
+
+    const currentX = toX(scalingN);
+    const currentYQuad = toY(scalingN * scalingN);
+    const currentYNLogN = toY(scalingN * Math.log2(scalingN));
+
+    return {
+      W,
+      H,
+      padL,
+      padR,
+      padT,
+      padB,
+      plotW,
+      plotH,
+      quadPath: buildPath((n) => n * n),
+      nLogNPath: buildPath((n) => n * Math.log2(n)),
+      linearPath: buildPath((n) => n),
+      currentX,
+      currentYQuad,
+      currentYNLogN,
+    };
+  }, [scalingN]);
+
+  const activeCodeBlock = CODE_DEMO_DATA[codeAlgo];
+
   return (
-    <div className={`landing-page lp-shell ${!isDark ? 'light-mode' : ''}`}>
-      <a href="#lp-hero" className="lp-skip-link">
-        Skip to content
-      </a>
+    <MotionConfig reducedMotion="user">
+      <div className={`landing-page lp-shell ${!isDark ? 'light-mode' : ''}`}>
+        <a href="#lp-hero" className="lp-skip-link">
+          Skip to content
+        </a>
 
-      {/* Top Workbench Header */}
-      <header className="lp-navbar">
-        <div className="lp-navbar-inner">
-          <button
-            type="button"
-            className="lp-brand-btn"
-            onClick={() => scrollToSection('lp-hero')}
-            aria-label="AlgoRace home"
-          >
-            <AlgoRaceLogo size={28} showText={true} tagline="Benchmark Engine" />
-          </button>
-
-          <nav className="lp-nav-links" aria-label="Overview sections">
-            <button
-              type="button"
-              onClick={() => scrollToSection('workbench')}
-              className="lp-nav-link"
-            >
-              Workspaces
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('engine')}
-              className="lp-nav-link"
-            >
-              Architecture
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('directory')}
-              className="lp-nav-link"
-            >
-              Directory
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavClick('history')}
-              className="lp-nav-link"
-            >
-              Benchmarks
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavClick('settings')}
-              className="lp-nav-link"
-            >
-              Settings
-            </button>
-          </nav>
-
-          <div className="lp-nav-actions">
-            <button
-              type="button"
-              className="lp-icon-btn"
-              onClick={handleToggleTheme}
-              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            >
-              {isDark ? (
-                <Sun size={16} aria-hidden="true" />
-              ) : (
-                <Moon size={16} aria-hidden="true" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="lp-btn lp-btn-primary lp-nav-cta"
-              onClick={() => handleNavClick('sorting')}
-            >
-              <span>Launch Arena</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              className="lp-icon-btn lp-mobile-menu-btn"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="lp-mobile-drawer"
-            >
-              {mobileMenuOpen ? (
-                <X size={18} aria-hidden="true" />
-              ) : (
-                <Menu size={18} aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {mobileMenuOpen && (
-          <nav id="lp-mobile-drawer" className="lp-mobile-drawer" aria-label="Mobile navigation">
-            <button
-              type="button"
-              onClick={() => scrollToSection('workbench')}
-              className="lp-drawer-link"
-            >
-              <span>Interactive Workspaces</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('engine')}
-              className="lp-drawer-link"
-            >
-              <span>Architecture &amp; Specs</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('directory')}
-              className="lp-drawer-link"
-            >
-              <span>Algorithm Directory</span>
-            </button>
-            <div className="lp-drawer-divider" role="separator" />
-            <button
-              type="button"
-              onClick={() => handleNavClick('history')}
-              className="lp-drawer-link"
-            >
-              <span>Benchmarks</span>
-              <kbd>H</kbd>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavClick('settings')}
-              className="lp-drawer-link"
-            >
-              <span>Settings</span>
-              <kbd>S</kbd>
-            </button>
-            <button
-              type="button"
-              className="lp-btn lp-btn-primary lp-drawer-cta"
-              onClick={() => handleNavClick('sorting')}
-            >
-              <span>Launch Sorting Arena</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </button>
-          </nav>
-        )}
-      </header>
-
-      <main className="lp-main">
-        {/* 1. Asymmetric Split Hero: Thesis + Workspace Matrix | Live Dual-Lane Canvas */}
-        <section id="lp-hero" className="lp-hero">
-          <div className="lp-hero-copy">
-            <h1 className="lp-hero-title">
-              Race algorithms side by side on identical inputs.
-            </h1>
-
-            <p className="lp-hero-lead">
-              Deterministic multi-lane execution, per-step invariants, and microsecond timing
-              telemetry across sorting, search, pathfinding, dynamic programming, and balanced trees.
-            </p>
-
-            <div className="lp-hero-actions">
-              <button
-                type="button"
-                className="lp-btn lp-btn-primary lp-btn-lg"
-                onClick={() => handleNavClick('sorting')}
-              >
-                <span>Launch Sorting Arena</span>
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                className="lp-btn lp-btn-secondary lp-btn-lg"
-                onClick={() => scrollToSection('workbench')}
-              >
-                <span>Explore Live Sandbox</span>
-              </button>
-            </div>
-
-            <div className="lp-jump-grid" aria-label="Direct arena shortcuts">
-              {ARENA_JUMP_ITEMS.map(({ page, label, hotkey, icon: Icon }) => (
-                <button
-                  key={page}
-                  type="button"
-                  className="lp-jump-cell"
-                  onClick={() => handleNavClick(page)}
-                >
-                  <span className="lp-jump-left">
-                    <Icon size={15} aria-hidden="true" />
-                    <span>{label}</span>
-                  </span>
-                  <kbd className="lp-kbd">{hotkey}</kbd>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div id="simulator" className="lp-hero-stage" aria-label="Live dual-lane simulator">
-            <Suspense
-              fallback={
-                <div className="lp-canvas-skeleton" aria-label="Loading live simulator…" />
-              }
-            >
-              <HeroMiniCanvas />
-            </Suspense>
-          </div>
-        </section>
-
-        {/* 2. Interactive Multi-Arena Sandbox */}
-        <section id="workbench" className="lp-section">
-          <div className="lp-section-head">
-            <h2 className="lp-section-title">Test drive the arenas live</h2>
-
-            <div className="lp-workbench-toolbar">
-              <div className="lp-tab-strip" role="tablist" aria-label="Workspace previews">
-                {WORKBENCH_TABS.map(({ key, label, icon: Icon }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === 'tabbed' ? activeTab === key : undefined}
-                    className={`lp-tab-btn ${activeTab === key ? 'is-active' : ''}`}
-                    onClick={() => handleTabClick(key, `card-${key}`)}
-                  >
-                    <Icon size={14} aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="lp-mode-switch" role="group" aria-label="Preview layout">
-                <button
-                  type="button"
-                  className={`lp-mode-btn ${viewMode === 'tabbed' ? 'is-active' : ''}`}
-                  aria-pressed={viewMode === 'tabbed'}
-                  onClick={() => setViewMode('tabbed')}
-                >
-                  Tabbed
-                </button>
-                <button
-                  type="button"
-                  className={`lp-mode-btn ${viewMode === 'all' ? 'is-active' : ''}`}
-                  aria-pressed={viewMode === 'all'}
-                  onClick={() => setViewMode('all')}
-                >
-                  View All
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <ul className="lp-workbench-list">
-            {/* Panel 1: Sorting Stepper */}
-            {(viewMode === 'all' || activeTab === 'sorting') && (
-              <li id="card-sorting" className="lp-workbench-card">
-                <div className="lp-workbench-info">
-                  <div>
-                    <h3 className="lp-card-title">Deterministic Multi-Lane Sorting</h3>
-                    <p className="lp-card-desc">
-                      Run up to six comparison and bucket sorts on identical array distributions.
-                      Inspect active element compares, pivot partitioning, and microsecond timing plots.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="lp-btn lp-btn-primary"
-                    onClick={() => handleNavClick('sorting')}
-                  >
-                    <span>Open Sorting Arena</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div className="lp-workbench-sim">
-                  <div className="lp-sim-widget">
-                    <div className="lp-widget-header">
-                      <span className="lp-widget-title">
-                        <BarChart3 size={14} aria-hidden="true" />
-                        <span>Bubble Sort Stepper</span>
-                      </span>
-                      <div className="lp-widget-actions">
-                        <button
-                          type="button"
-                          className={`lp-widget-btn ${isAutoSorting ? 'is-running' : ''}`}
-                          onClick={() => setIsAutoSorting((prev) => !prev)}
-                        >
-                          {isAutoSorting ? (
-                            <Pause size={12} aria-hidden="true" />
-                          ) : (
-                            <Play size={12} aria-hidden="true" />
-                          )}
-                          <span>{isAutoSorting ? 'Pause' : 'Auto Run'}</span>
-                        </button>
-                        <button type="button" className="lp-widget-btn" onClick={stepSort}>
-                          <Play size={12} aria-hidden="true" />
-                          <span>Step</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="lp-widget-btn"
-                          onClick={shuffleSort}
-                          aria-label="Shuffle sorting bars"
-                        >
-                          <RotateCcw size={12} aria-hidden="true" />
-                          <span>Shuffle</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="lp-sort-bars" aria-label="Sorting visualization bars">
-                      {sortBars.map((val, idx) => {
-                        const isComp = comparingIdxs.includes(idx);
-                        const isSwap = swappingIdxs.includes(idx);
-                        const isSorted = sortedIdxs.includes(idx);
-                        return (
-                          <div
-                            key={idx}
-                            className={`lp-sort-bar ${isComp ? 'is-comparing' : ''} ${isSwap ? 'is-swapping' : ''} ${isSorted ? 'is-sorted' : ''}`}
-                            style={{ height: `${val}%` }}
-                          />
-                        );
-                      })}
-                    </div>
-
-                    <div className="lp-widget-footer" aria-live="polite">
-                      <span>
-                        Comparisons: <strong>{sortComps}</strong>
-                      </span>
-                      <span>
-                        Swaps: <strong>{sortSwaps}</strong>
-                      </span>
-                      <span className={`lp-status-text ${sortMachine.isSorted ? 'is-ok' : ''}`}>
-                        {sortMachine.isSorted ? (
-                          <>
-                            <Check size={13} aria-hidden="true" /> Sorted
-                          </>
-                        ) : isAutoSorting ? (
-                          'Stepping…'
-                        ) : (
-                          'Ready to step'
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </li>
-            )}
-
-            {/* Panel 2: Pathfinding Grid */}
-            {(viewMode === 'all' || activeTab === 'pathfinding') && (
-              <li id="card-pathfinding" className="lp-workbench-card">
-                <div className="lp-workbench-info">
-                  <div>
-                    <h3 className="lp-card-title">Heuristic 2D Pathfinding</h3>
-                    <p className="lp-card-desc">
-                      Toggle obstacle walls directly on the grid below to see BFS recompute the
-                      shortest path instantly. Full arenas add Dijkstra, A*, Bellman-Ford, and terrain costs.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="lp-btn lp-btn-primary"
-                    onClick={() => handleNavClick('pathfinding')}
-                  >
-                    <span>Open Pathfinding Arena</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div className="lp-workbench-sim">
-                  <div className="lp-sim-widget">
-                    <div className="lp-widget-header">
-                      <span className="lp-widget-title">
-                        <Compass size={14} aria-hidden="true" />
-                        <span>Obstacle Grid (7×7)</span>
-                      </span>
-                      <div className="lp-widget-actions">
-                        <button type="button" className="lp-widget-btn" onClick={randomizeMaze}>
-                          <span>Maze</span>
-                        </button>
-                        <button type="button" className="lp-widget-btn" onClick={clearMaze}>
-                          <span>Clear</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="lp-grid-canvas" role="group" aria-label="7 by 7 pathfinding grid">
-                      {gridWalls.map((isWall, idx) => {
-                        const isStart = idx === 0;
-                        const isTarget = idx === 48;
-                        const isPath = computedPath.includes(idx) && !isStart && !isTarget;
-                        const row = Math.floor(idx / 7) + 1;
-                        const col = (idx % 7) + 1;
-                        const stateLabel = isStart
-                          ? 'Start cell'
-                          : isTarget
-                            ? 'Target cell'
-                            : isWall
-                              ? 'Wall'
-                              : isPath
-                                ? 'Path'
-                                : 'Open';
-
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            disabled={isStart || isTarget}
-                            className={`lp-grid-tile ${isStart ? 'is-start' : ''} ${isTarget ? 'is-target' : ''} ${isWall ? 'is-wall' : ''} ${isPath ? 'is-path' : ''}`}
-                            onClick={() => toggleGridWall(idx)}
-                            aria-label={`Row ${row}, Column ${col}: ${stateLabel}`}
-                            aria-pressed={isStart || isTarget ? undefined : isWall}
-                          />
-                        );
-                      })}
-                    </div>
-
-                    <div className="lp-widget-footer" aria-live="polite">
-                      <span>
-                        Visited: <strong>{visitedCount}</strong>
-                      </span>
-                      <span>
-                        Path:{' '}
-                        <strong>
-                          {computedPath.length ? `${computedPath.length - 1} steps` : 'Blocked'}
-                        </strong>
-                      </span>
-                      <span
-                        className={`lp-status-text ${computedPath.length ? 'is-ok' : 'is-err'}`}
-                      >
-                        {computedPath.length ? (
-                          <>
-                            <Check size={13} aria-hidden="true" /> Route solved
-                          </>
-                        ) : (
-                          <>
-                            <AlertTriangle size={13} aria-hidden="true" /> Blocked
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </li>
-            )}
-
-            {/* Panel 3: DP Matrix */}
-            {(viewMode === 'all' || activeTab === 'dp') && (
-              <li id="card-dp" className="lp-workbench-card">
-                <div className="lp-workbench-info">
-                  <div>
-                    <h3 className="lp-card-title">Optimal Substructure Recurrence</h3>
-                    <p className="lp-card-desc">
-                      Select any state cell in the 0/1 Knapsack matrix to inspect its top and
-                      diagonal source transitions before reconstructing the optimal item selection.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="lp-btn lp-btn-primary"
-                    onClick={() => handleNavClick('dp')}
-                  >
-                    <span>Open DP Arena</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div className="lp-workbench-sim">
-                  <div className="lp-sim-widget">
-                    <div className="lp-widget-header">
-                      <span className="lp-widget-title">
-                        <Layers size={14} aria-hidden="true" />
-                        <span>0/1 Knapsack Recurrence Table</span>
-                      </span>
-                    </div>
-
-                    <div className="lp-dp-table-wrap">
-                      <table className="lp-dp-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">Item / W</th>
-                            {[0, 1, 2, 3, 4, 5].map((w) => (
-                              <th key={w} scope="col">
-                                w={w}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {DP_TABLE.map((row, r) => (
-                            <tr key={r}>
-                              <th scope="row" className="lp-dp-row-label">
-                                {r === 0 ? 'Ø' : `i=${r} ($${DP_VALUES[r]})`}
-                              </th>
-                              {row.map((val, c) => {
-                                const isCurrent = activeDpCell.r === r && activeDpCell.c === c;
-                                const isParentTop =
-                                  activeDpCell.r > 0 &&
-                                  r === activeDpCell.r - 1 &&
-                                  c === activeDpCell.c;
-                                const wt = DP_WEIGHTS[activeDpCell.r];
-                                const isParentDiag =
-                                  activeDpCell.r > 0 &&
-                                  activeDpCell.c >= wt &&
-                                  r === activeDpCell.r - 1 &&
-                                  c === activeDpCell.c - wt;
-                                const isDep = isParentTop || isParentDiag;
-
-                                return (
-                                  <td key={c}>
-                                    <button
-                                      type="button"
-                                      className={`lp-dp-cell-btn ${isCurrent ? 'is-active' : isDep ? 'is-dep' : ''}`}
-                                      onClick={() => setActiveDpCell({ r, c })}
-                                      aria-label={`Item ${r}, capacity ${c}, value ${val}`}
-                                      aria-pressed={isCurrent}
-                                    >
-                                      {val}
-                                    </button>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="lp-dp-formula" aria-live="polite">
-                      {activeDpCell.r === 0 ? (
-                        <span>dp[0][{activeDpCell.c}] = 0 (Base case: 0 items)</span>
-                      ) : activeDpCell.c < DP_WEIGHTS[activeDpCell.r] ? (
-                        <span>
-                          w={activeDpCell.c} &lt; wt={DP_WEIGHTS[activeDpCell.r]} → inherit top:{' '}
-                          <strong>{DP_TABLE[activeDpCell.r][activeDpCell.c]}</strong>
-                        </span>
-                      ) : (
-                        <span>
-                          dp[{activeDpCell.r}][{activeDpCell.c}] = max(dp[
-                          {activeDpCell.r - 1}][{activeDpCell.c}], dp[{activeDpCell.r - 1}][
-                          {activeDpCell.c - DP_WEIGHTS[activeDpCell.r]}] +{' '}
-                          {DP_VALUES[activeDpCell.r]}) ={' '}
-                          <strong>{DP_TABLE[activeDpCell.r][activeDpCell.c]}</strong>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </li>
-            )}
-
-            {/* Panel 4: Complexity Drills */}
-            {(viewMode === 'all' || activeTab === 'quiz') && (
-              <li id="card-quiz" className="lp-workbench-card">
-                <div className="lp-workbench-info">
-                  <div>
-                    <h3 className="lp-card-title">Algorithmic Intuition Drills</h3>
-                    <p className="lp-card-desc">
-                      Predict winners on adversarial inputs, diagnose broken implementations in Spot
-                      the Bug, and track Elo ratings across daily interview challenges.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="lp-btn lp-btn-primary"
-                    onClick={() => handleNavClick('quiz')}
-                  >
-                    <span>Enter AlgoGym</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div className="lp-workbench-sim">
-                  <div className="lp-sim-widget">
-                    <div className="lp-widget-header">
-                      <span className="lp-widget-title">
-                        <Trophy size={14} aria-hidden="true" />
-                        <span>
-                          Prompt {currentQuizIdx + 1} of {SAMPLE_QUIZ_QUESTIONS.length}
-                        </span>
-                      </span>
-                      <span className="lp-score-pill">Score {quizScore}</span>
-                    </div>
-
-                    <p className="lp-quiz-question">{currentQuiz.question}</p>
-
-                    <div className="lp-quiz-options">
-                      {currentQuiz.options.map((opt, optIdx) => {
-                        const isSelected = selectedQuizOption === optIdx;
-                        const isCorrect =
-                          selectedQuizOption !== null && optIdx === currentQuiz.correct;
-                        const isWrong = isSelected && optIdx !== currentQuiz.correct;
-
-                        return (
-                          <button
-                            key={optIdx}
-                            type="button"
-                            disabled={selectedQuizOption !== null}
-                            className={`lp-quiz-option ${isCorrect ? 'is-correct' : ''} ${isWrong ? 'is-wrong' : ''}`}
-                            onClick={() => handleSelectQuizOption(optIdx)}
-                          >
-                            <span className="lp-quiz-letter">
-                              {String.fromCharCode(65 + optIdx)}.
-                            </span>
-                            <span>{opt}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {selectedQuizOption !== null && (
-                      <div className="lp-quiz-feedback" aria-live="polite">
-                        <p>
-                          <strong>
-                            {selectedQuizOption === currentQuiz.correct
-                              ? 'Correct. '
-                              : 'Incorrect. '}
-                          </strong>
-                          {currentQuiz.explanation}
-                        </p>
-                        <button
-                          type="button"
-                          className="lp-widget-btn"
-                          onClick={nextQuizQuestion}
-                        >
-                          <span>Next Prompt</span>
-                          <ArrowRight size={12} aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </li>
-            )}
-          </ul>
-        </section>
-
-        {/* 3. Asymmetric Engineering Specification & Comparison */}
-        <section id="engine" className="lp-section">
-          <div className="lp-section-head">
-            <h2 className="lp-section-title">Engineered for computational parity</h2>
-          </div>
-
-          <div className="lp-engine-split">
-            <ul className="lp-spec-ledger">
-              {ENGINE_SPEC_ITEMS.map(({ title, detail, icon: Icon }) => (
-                <li key={title} className="lp-spec-ledger-row">
-                  <span className="lp-spec-icon" aria-hidden="true">
-                    <Icon size={17} />
-                  </span>
-                  <div className="lp-spec-body">
-                    <h3>{title}</h3>
-                    <p>{detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="lp-compare-wrap">
-              <table className="lp-compare-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Dimension</th>
-                    <th scope="col">Isolated Toys</th>
-                    <th scope="col">AlgoRace Workbench</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARISON_ROWS.map((row) => (
-                    <tr key={row.dimension}>
-                      <th scope="row">{row.dimension}</th>
-                      <td className="lp-compare-muted">{row.isolated}</td>
-                      <td className="lp-compare-strong">
-                        <Check size={14} aria-hidden="true" />
-                        <span>{row.algorace}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. Searchable Asymptotic Complexity Directory */}
-        <section id="directory" className="lp-section">
-          <div className="lp-section-head">
-            <h2 className="lp-section-title">Algorithm Directory</h2>
-          </div>
-
-          <Suspense
-            fallback={<div className="lp-canvas-skeleton" aria-label="Loading directory…" />}
-          >
-            <AlgorithmMatrix hideHeader onNavigate={handleNavClick} />
-          </Suspense>
-        </section>
-
-        {/* 5. Anchored Close Strip */}
-        <section className="lp-close-band">
-          <div className="lp-close-inner">
-            <div className="lp-close-copy">
-              <h2 className="lp-close-title">Start a deterministic race</h2>
-              <p className="lp-close-sub">
-                Compare up to six algorithms simultaneously, inspect per-step invariants, and store
-                calibrated runs in Benchmarks.
-              </p>
-            </div>
-            <div className="lp-close-actions">
-              <button
-                type="button"
-                className="lp-btn lp-btn-primary lp-btn-lg"
-                onClick={() => handleNavClick('sorting')}
-              >
-                <span>Open Sorting Arena</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="lp-btn lp-btn-secondary lp-btn-lg"
-                onClick={() => handleNavClick('history')}
-              >
-                <History size={15} aria-hidden="true" />
-                <span>Benchmarks</span>
-              </button>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="lp-footer">
-        <div className="lp-footer-grid">
-          <div className="lp-footer-brand">
+        {/* Top Workbench Header */}
+        <header className="lp-navbar">
+          <div className="lp-navbar-inner">
             <button
               type="button"
               className="lp-brand-btn"
               onClick={() => scrollToSection('lp-hero')}
-              aria-label="Back to top"
+              aria-label="AlgoRace home"
             >
-              <AlgoRaceLogo size={26} showText={true} />
+              <AlgoRaceLogo size={28} showText={true} tagline="Benchmark Engine" />
             </button>
-            <p>
-              Real-time algorithm visualization and microsecond benchmarking workbench built with
-              React 18, TypeScript, Spring Boot 3.4, and HTML5 Canvas.
-            </p>
+
+            <nav
+              className="lp-nav-links"
+              aria-label="Overview navigation"
+              onMouseLeave={() => setHoveredNav(null)}
+            >
+              {[
+                { id: 'workbench', label: 'Sandbox', type: 'scroll' as const },
+                { id: 'execution', label: 'Engine', type: 'scroll' as const },
+                { id: 'arenas', label: 'Arenas', type: 'scroll' as const },
+                { id: 'directory', label: 'Directory', type: 'scroll' as const },
+                { id: 'history', label: 'Benchmarks', type: 'route' as const },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="lp-nav-link"
+                  onMouseEnter={() => setHoveredNav(item.id)}
+                  onFocus={() => setHoveredNav(item.id)}
+                  onClick={() =>
+                    item.type === 'scroll'
+                      ? scrollToSection(item.id)
+                      : handleNavClick(item.id as NavigationPage)
+                  }
+                >
+                  <span>{item.label}</span>
+                  {hoveredNav === item.id && (
+                    <motion.span
+                      layoutId="lp-nav-glide"
+                      className="lp-nav-glide"
+                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                    />
+                  )}
+                </button>
+              ))}
+            </nav>
+
+            <div className="lp-nav-actions">
+              <button
+                type="button"
+                className="lp-cmd-trigger"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Open command launcher (Ctrl+K)"
+              >
+                <Search size={13} aria-hidden="true" />
+                <span>Jump</span>
+                <kbd className="lp-kbd">Ctrl K</kbd>
+              </button>
+
+              <button
+                type="button"
+                className="lp-icon-btn"
+                onClick={handleToggleTheme}
+                title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              >
+                {isDark ? (
+                  <Sun size={16} aria-hidden="true" />
+                ) : (
+                  <Moon size={16} aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="lp-btn lp-btn-primary lp-nav-cta"
+                onClick={() => handleNavClick('sorting')}
+              >
+                <span>Launch Arena</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                className="lp-icon-btn lp-mobile-menu-btn"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="lp-mobile-drawer"
+              >
+                {mobileMenuOpen ? (
+                  <X size={18} aria-hidden="true" />
+                ) : (
+                  <Menu size={18} aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
-          <div>
-            <h3 className="lp-footer-heading">Arenas</h3>
-            <ul className="lp-footer-list">
-              <li>
-                <button type="button" onClick={() => handleNavClick('sorting')}>
-                  <span>Sorting Arena</span>
-                  <kbd className="lp-kbd">1</kbd>
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <motion.nav
+                id="lp-mobile-drawer"
+                className="lp-mobile-drawer"
+                aria-label="Mobile navigation"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('workbench')}
+                  className="lp-drawer-link"
+                >
+                  <span>Live Sandbox</span>
                 </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => handleNavClick('searching')}>
-                  <span>Search Arena</span>
-                  <kbd className="lp-kbd">2</kbd>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('execution')}
+                  className="lp-drawer-link"
+                >
+                  <span>Code &amp; Scaling Engine</span>
                 </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => handleNavClick('pathfinding')}>
-                  <span>Pathfinding Grid</span>
-                  <kbd className="lp-kbd">3</kbd>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('arenas')}
+                  className="lp-drawer-link"
+                >
+                  <span>All Workspaces</span>
                 </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => handleNavClick('dp')}>
-                  <span>DP Matrix</span>
-                  <kbd className="lp-kbd">4</kbd>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('directory')}
+                  className="lp-drawer-link"
+                >
+                  <span>Algorithm Directory</span>
                 </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => handleNavClick('trees')}>
-                  <span>Tree Arena</span>
-                  <kbd className="lp-kbd">5</kbd>
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="lp-footer-heading">Workspaces</h3>
-            <ul className="lp-footer-list">
-              <li>
-                <button type="button" onClick={() => handleNavClick('quiz')}>
-                  <span>AlgoGym Arena</span>
-                  <kbd className="lp-kbd">Q</kbd>
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => handleNavClick('history')}>
+                <div className="lp-drawer-divider" role="separator" />
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('history')}
+                  className="lp-drawer-link"
+                >
                   <span>Benchmarks</span>
                   <kbd className="lp-kbd">H</kbd>
                 </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => handleNavClick('settings')}>
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('settings')}
+                  className="lp-drawer-link"
+                >
                   <span>Settings</span>
                   <kbd className="lp-kbd">S</kbd>
                 </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => scrollToSection('workbench')}>
-                  <span>Live Sandbox</span>
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="lp-footer-heading">Project</h3>
-            <ul className="lp-footer-list">
-              <li>
-                <a
-                  href="https://github.com/Sanan507/AlgorithmRaceVisualizer"
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  className="lp-btn lp-btn-primary lp-drawer-cta"
+                  onClick={() => handleNavClick('sorting')}
                 >
-                  <span>GitHub Repository</span>
-                  <span className="lp-star-badge">
-                    <Star size={12} aria-hidden="true" /> Star
-                  </span>
-                </a>
-              </li>
-              <li>
-                <button type="button" onClick={() => scrollToSection('engine')}>
-                  <span>Architecture</span>
+                  <span>Launch Sorting Arena</span>
+                  <ArrowRight size={15} aria-hidden="true" />
                 </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => scrollToSection('directory')}>
-                  <span>Algorithm Directory</span>
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => handleNavClick('settings')}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <Settings size={13} aria-hidden="true" /> Color Vision &amp; Audio
-                  </span>
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
+              </motion.nav>
+            )}
+          </AnimatePresence>
+        </header>
 
-        <div className="lp-footer-bottom">
-          <span>© 2026 AlgoRace. Built by Muhammad Sanan Sarwar.</span>
-          <span className="lp-footer-tech">
-            React 18 · TypeScript · Java 21 · Spring Boot 3.4 · Canvas 2D
-          </span>
-        </div>
-      </footer>
-    </div>
+        {/* Command Launcher Overlay (Ctrl+K) */}
+        <AnimatePresence>
+          {paletteOpen && (
+            <motion.div
+              className="lp-cmd-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14 }}
+              onClick={() => setPaletteOpen(false)}
+            >
+              <motion.div
+                className="lp-cmd-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Quick launch command palette"
+                initial={{ opacity: 0, scale: 0.97, y: -10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: -10 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="lp-cmd-input-row">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    ref={paletteInputRef}
+                    type="text"
+                    placeholder="Jump to Sorting, Pathfinding, Benchmarks, or Settings…"
+                    aria-label="Filter arenas and workspaces"
+                    spellCheck={false}
+                    autoComplete="off"
+                    value={paletteQuery}
+                    onChange={(e) => {
+                      setPaletteQuery(e.target.value);
+                      setPaletteIndex(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setPaletteIndex((i) =>
+                          filteredCommands.length ? (i + 1) % filteredCommands.length : 0
+                        );
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setPaletteIndex((i) =>
+                          filteredCommands.length
+                            ? (i - 1 + filteredCommands.length) % filteredCommands.length
+                            : 0
+                        );
+                      } else if (e.key === 'Enter' && filteredCommands[paletteIndex]) {
+                        e.preventDefault();
+                        filteredCommands[paletteIndex].action();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="lp-cmd-esc"
+                    onClick={() => setPaletteOpen(false)}
+                  >
+                    Esc
+                  </button>
+                </div>
+
+                <ul className="lp-cmd-list" role="listbox" aria-label="Command options">
+                  {filteredCommands.map((item, idx) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={idx === paletteIndex}
+                        className={`lp-cmd-item ${idx === paletteIndex ? 'is-selected' : ''}`}
+                        onMouseEnter={() => setPaletteIndex(idx)}
+                        onClick={item.action}
+                      >
+                        <span className="lp-cmd-item-main">
+                          <span>{item.label}</span>
+                          <span className="lp-cmd-item-cat">{item.category}</span>
+                        </span>
+                        {item.shortcut && <kbd className="lp-kbd">{item.shortcut}</kbd>}
+                      </button>
+                    </li>
+                  ))}
+                  {filteredCommands.length === 0 && (
+                    <li className="lp-cmd-empty">No matching workspaces for “{paletteQuery}”</li>
+                  )}
+                </ul>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <main className="lp-main">
+          {/* 1. Asymmetric Split Hero: Kinetic Thesis + 2x3 Command Grid | Live Dual-Lane Canvas */}
+          <section id="lp-hero" className="lp-hero">
+            <motion.div
+              className="lp-hero-copy"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <h1 className="lp-hero-title">Watch algorithms fight the same data.</h1>
+
+              <p className="lp-hero-lead">
+                Put up to six contenders on the same seed, inspect every comparison and invariant live,
+                and measure real microsecond speedups across sorting, search, pathfinding, DP, and balanced trees.
+              </p>
+
+              <div className="lp-hero-actions">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  className="lp-btn lp-btn-primary lp-btn-lg"
+                  onClick={() => handleNavClick('sorting')}
+                >
+                  <span>Start Racing</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </motion.button>
+
+                <button
+                  type="button"
+                  className="lp-btn lp-btn-secondary lp-btn-lg"
+                  onClick={() => scrollToSection('workbench')}
+                >
+                  <Play size={14} aria-hidden="true" />
+                  <span>Try Interactive Sandbox</span>
+                </button>
+              </div>
+
+              <div className="lp-jump-grid" aria-label="Direct arena shortcuts">
+                {ARENA_JUMP_ITEMS.map(({ page, label, hotkey, icon: Icon }) => (
+                  <motion.button
+                    key={page}
+                    type="button"
+                    whileTap={{ scale: 0.985 }}
+                    className="lp-jump-cell"
+                    onClick={() => handleNavClick(page)}
+                  >
+                    <span className="lp-jump-left">
+                      <Icon size={15} aria-hidden="true" />
+                      <span>{label}</span>
+                    </span>
+                    <kbd className="lp-kbd">{hotkey}</kbd>
+                  </motion.button>
+                ))}
+              </div>
+            </motion.div>
+
+            <motion.div
+              id="simulator"
+              className="lp-hero-stage"
+              aria-label="Live dual-lane simulator"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.48, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <Suspense
+                fallback={
+                  <div className="lp-canvas-skeleton" aria-label="Loading live simulator…" />
+                }
+              >
+                <HeroMiniCanvas />
+              </Suspense>
+            </motion.div>
+          </section>
+
+          {/* 2. Kinetic Multi-Arena Sandbox */}
+          <section id="workbench" className="lp-section">
+            <div className="lp-section-head">
+              <h2 className="lp-section-title">Test drive the engines live</h2>
+
+              <div className="lp-workbench-toolbar">
+                <div className="lp-tab-strip" role="tablist" aria-label="Workspace previews">
+                  {WORKBENCH_TABS.map(({ key, label, icon: Icon }) => {
+                    const selected = activeTab === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={viewMode === 'tabbed' ? selected : undefined}
+                        className={`lp-tab-btn ${selected ? 'is-active' : ''}`}
+                        onClick={() => handleTabClick(key, `card-${key}`)}
+                      >
+                        {selected && (
+                          <motion.span
+                            layoutId="lp-tab-pill"
+                            className="lp-tab-pill-bg"
+                            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                          />
+                        )}
+                        <span className="lp-tab-label">
+                          <Icon size={14} aria-hidden="true" />
+                          <span>{label}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="lp-mode-switch" role="group" aria-label="Preview layout">
+                  <button
+                    type="button"
+                    className={`lp-mode-btn ${viewMode === 'tabbed' ? 'is-active' : ''}`}
+                    aria-pressed={viewMode === 'tabbed'}
+                    onClick={() => setViewMode('tabbed')}
+                  >
+                    Tabbed
+                  </button>
+                  <button
+                    type="button"
+                    className={`lp-mode-btn ${viewMode === 'all' ? 'is-active' : ''}`}
+                    aria-pressed={viewMode === 'all'}
+                    onClick={() => setViewMode('all')}
+                  >
+                    View All
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <AnimatePresence mode="wait">
+              <motion.ul
+                key={viewMode === 'all' ? 'all' : activeTab}
+                className="lp-workbench-list"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {/* Panel 1: Physics Sorting Stepper */}
+                {(viewMode === 'all' || activeTab === 'sorting') && (
+                  <li id="card-sorting" className="lp-workbench-card">
+                    <div className="lp-workbench-info">
+                      <div>
+                        <h3 className="lp-card-title">Multi-Lane Sorting Physics</h3>
+                        <p className="lp-card-desc">
+                          Watch elements physically trade positions step by step. In the full Sorting Arena,
+                          race up to six sorts on identical random, reversed, nearly-sorted, or custom inputs.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="lp-btn lp-btn-primary"
+                        onClick={() => handleNavClick('sorting')}
+                      >
+                        <span>Open Sorting Arena</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="lp-workbench-sim">
+                      <div className="lp-sim-widget">
+                        <div className="lp-widget-header">
+                          <span className="lp-widget-title">
+                            <BarChart3 size={14} aria-hidden="true" />
+                            <span>Bubble Sort Stepper</span>
+                          </span>
+                          <div className="lp-widget-actions">
+                            <button
+                              type="button"
+                              className={`lp-widget-btn ${isAutoSorting ? 'is-running' : ''}`}
+                              onClick={() => setIsAutoSorting((prev) => !prev)}
+                            >
+                              {isAutoSorting ? (
+                                <Pause size={12} aria-hidden="true" />
+                              ) : (
+                                <Play size={12} aria-hidden="true" />
+                              )}
+                              <span>{isAutoSorting ? 'Pause' : 'Auto Run'}</span>
+                            </button>
+                            <button type="button" className="lp-widget-btn" onClick={stepSort}>
+                              <StepForward size={12} aria-hidden="true" />
+                              <span>Step</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="lp-widget-btn"
+                              onClick={shuffleSort}
+                              aria-label="Shuffle sorting bars"
+                            >
+                              <RotateCcw size={12} aria-hidden="true" />
+                              <span>Shuffle</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="lp-sort-bars" aria-label="Sorting visualization bars">
+                          {sortBars.map((item) => {
+                            const isComp = comparingIds.includes(item.id);
+                            const isSwap = swappingIds.includes(item.id);
+                            const isSorted = sortedIds.includes(item.id);
+                            return (
+                              <motion.div
+                                key={item.id}
+                                layout
+                                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                className={`lp-sort-bar ${isComp ? 'is-comparing' : ''} ${isSwap ? 'is-swapping' : ''} ${isSorted ? 'is-sorted' : ''}`}
+                                style={{ height: `${item.val}%` }}
+                              />
+                            );
+                          })}
+                        </div>
+
+                        <div className="lp-widget-footer" aria-live="polite">
+                          <span>
+                            Comparisons: <strong>{sortComps}</strong>
+                          </span>
+                          <span>
+                            Swaps: <strong>{sortSwaps}</strong>
+                          </span>
+                          <span className={`lp-status-text ${sortMachine.isSorted ? 'is-ok' : ''}`}>
+                            {sortMachine.isSorted ? (
+                              <>
+                                <Check size={13} aria-hidden="true" /> Sorted
+                              </>
+                            ) : isAutoSorting ? (
+                              'Stepping…'
+                            ) : (
+                              'Click Auto Run or Step'
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                )}
+
+                {/* Panel 2: Interactive BFS vs DFS Pathfinding Grid */}
+                {(viewMode === 'all' || activeTab === 'pathfinding') && (
+                  <li id="card-pathfinding" className="lp-workbench-card">
+                    <div className="lp-workbench-info">
+                      <div>
+                        <h3 className="lp-card-title">BFS vs. DFS Obstacle Grid</h3>
+                        <p className="lp-card-desc">
+                          Click or drag across grid cells to paint walls and switch between BFS (shortest path)
+                          and DFS (first branch) to see search efficiency diverge instantly.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="lp-btn lp-btn-primary"
+                        onClick={() => handleNavClick('pathfinding')}
+                      >
+                        <span>Open Pathfinding Arena</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="lp-workbench-sim">
+                      <div className="lp-sim-widget">
+                        <div className="lp-widget-header">
+                          <div className="lp-pf-switch" role="group" aria-label="Path algorithm">
+                            {(['bfs', 'dfs'] as const).map((m) => (
+                              <button
+                                key={m}
+                                type="button"
+                                className={`lp-pf-btn ${pathMode === m ? 'is-active' : ''}`}
+                                aria-pressed={pathMode === m}
+                                onClick={() => setPathMode(m)}
+                              >
+                                {m.toUpperCase()}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="lp-widget-actions">
+                            <button type="button" className="lp-widget-btn" onClick={randomizeMaze}>
+                              <span>Maze</span>
+                            </button>
+                            <button type="button" className="lp-widget-btn" onClick={clearMaze}>
+                              <span>Clear</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div
+                          className="lp-grid-canvas"
+                          role="group"
+                          aria-label="7 by 7 interactive obstacle grid"
+                        >
+                          {gridWalls.map((isWall, idx) => {
+                            const isStart = idx === 0;
+                            const isTarget = idx === 48;
+                            const pathOrder = computedPath.indexOf(idx);
+                            const isPath = pathOrder >= 0 && !isStart && !isTarget;
+                            const row = Math.floor(idx / 7) + 1;
+                            const col = (idx % 7) + 1;
+
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                disabled={isStart || isTarget}
+                                className={`lp-grid-tile ${isStart ? 'is-start' : ''} ${isTarget ? 'is-target' : ''} ${isWall ? 'is-wall' : ''} ${isPath ? 'is-path' : ''}`}
+                                style={
+                                  isPath
+                                    ? {
+                                        transitionDelay: `${Math.min(
+                                          280,
+                                          (computedPath.length - 1 - pathOrder) * 16
+                                        )}ms`,
+                                      }
+                                    : undefined
+                                }
+                                onPointerDown={(e) => {
+                                  if (isStart || isTarget) return;
+                                  e.preventDefault();
+                                  const nextVal = !isWall;
+                                  paintingModeRef.current = nextVal;
+                                  setWallState(idx, nextVal);
+                                }}
+                                onPointerEnter={() => {
+                                  if (paintingModeRef.current !== null && !isStart && !isTarget) {
+                                    setWallState(idx, paintingModeRef.current);
+                                  }
+                                }}
+                                onClick={(e) => {
+                                  if (e.detail === 0 && !isStart && !isTarget) {
+                                    setWallState(idx, !isWall);
+                                  }
+                                }}
+                                aria-label={`Row ${row}, Column ${col}: ${isStart ? 'Start' : isTarget ? 'Target' : isWall ? 'Wall' : isPath ? 'Route' : 'Open'}`}
+                                aria-pressed={isStart || isTarget ? undefined : isWall}
+                              />
+                            );
+                          })}
+                        </div>
+
+                        <div className="lp-widget-footer" aria-live="polite">
+                          <span>
+                            Explored: <strong>{visitedCount}</strong>
+                          </span>
+                          <span>
+                            Route:{' '}
+                            <strong>
+                              {computedPath.length ? `${computedPath.length - 1} steps` : 'Blocked'}
+                            </strong>
+                          </span>
+                          <span
+                            className={`lp-status-text ${computedPath.length ? 'is-ok' : 'is-err'}`}
+                          >
+                            {computedPath.length ? (
+                              <>
+                                <Check size={13} aria-hidden="true" />{' '}
+                                {pathMode === 'bfs' ? 'Shortest route' : 'DFS path'}
+                              </>
+                            ) : (
+                              <>
+                                <AlertTriangle size={13} aria-hidden="true" /> Blocked
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                )}
+
+                {/* Panel 3: Auto-Playing DP Knapsack Matrix */}
+                {(viewMode === 'all' || activeTab === 'dp') && (
+                  <li id="card-dp" className="lp-workbench-card">
+                    <div className="lp-workbench-info">
+                      <div>
+                        <h3 className="lp-card-title">0/1 Knapsack Recurrence Tracer</h3>
+                        <p className="lp-card-desc">
+                          Press Play or select any cell in the recurrence matrix to trace top and
+                          diagonal dependency reads in real time before backtracking optimal items.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="lp-btn lp-btn-primary"
+                        onClick={() => handleNavClick('dp')}
+                      >
+                        <span>Open DP Arena</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="lp-workbench-sim">
+                      <div className="lp-sim-widget">
+                        <div className="lp-widget-header">
+                          <span className="lp-widget-title">
+                            <Layers size={14} aria-hidden="true" />
+                            <span>Knapsack Matrix (4 Items × W=5)</span>
+                          </span>
+                          <div className="lp-widget-actions">
+                            <button
+                              type="button"
+                              className={`lp-widget-btn ${isPlayingDp ? 'is-running' : ''}`}
+                              onClick={() => {
+                                if (!isPlayingDp && activeDpCell.r === 4 && activeDpCell.c === 5) {
+                                  setActiveDpCell({ r: 0, c: 0 });
+                                }
+                                setIsPlayingDp((p) => !p);
+                              }}
+                            >
+                              {isPlayingDp ? (
+                                <Pause size={12} aria-hidden="true" />
+                              ) : (
+                                <Play size={12} aria-hidden="true" />
+                              )}
+                              <span>{isPlayingDp ? 'Pause' : 'Play'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="lp-widget-btn"
+                              onClick={() => {
+                                setIsPlayingDp(false);
+                                setActiveDpCell((prev) =>
+                                  prev.c < 5
+                                    ? { r: prev.r, c: prev.c + 1 }
+                                    : prev.r < 4
+                                      ? { r: prev.r + 1, c: 0 }
+                                      : { r: 0, c: 0 }
+                                );
+                              }}
+                            >
+                              <StepForward size={12} aria-hidden="true" />
+                              <span>Step</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="lp-dp-table-wrap">
+                          <table className="lp-dp-table">
+                            <thead>
+                              <tr>
+                                <th scope="col">Item / W</th>
+                                {[0, 1, 2, 3, 4, 5].map((w) => (
+                                  <th key={w} scope="col">
+                                    w={w}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {DP_TABLE.map((row, r) => (
+                                <tr key={r}>
+                                  <th scope="row" className="lp-dp-row-label">
+                                    {r === 0 ? 'Ø' : `i=${r} ($${DP_VALUES[r]})`}
+                                  </th>
+                                  {row.map((val, c) => {
+                                    const isCurrent = activeDpCell.r === r && activeDpCell.c === c;
+                                    const isParentTop =
+                                      activeDpCell.r > 0 &&
+                                      r === activeDpCell.r - 1 &&
+                                      c === activeDpCell.c;
+                                    const wt = DP_WEIGHTS[activeDpCell.r];
+                                    const isParentDiag =
+                                      activeDpCell.r > 0 &&
+                                      activeDpCell.c >= wt &&
+                                      r === activeDpCell.r - 1 &&
+                                      c === activeDpCell.c - wt;
+                                    const isDep = isParentTop || isParentDiag;
+
+                                    return (
+                                      <td key={c}>
+                                        <button
+                                          type="button"
+                                          className={`lp-dp-cell-btn ${isCurrent ? 'is-active' : isDep ? 'is-dep' : ''}`}
+                                          onClick={() => {
+                                            setIsPlayingDp(false);
+                                            setActiveDpCell({ r, c });
+                                          }}
+                                          aria-label={`Item ${r}, capacity ${c}, value ${val}`}
+                                          aria-pressed={isCurrent}
+                                        >
+                                          {val}
+                                        </button>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="lp-dp-formula" aria-live="polite">
+                          {activeDpCell.r === 0 ? (
+                            <span>dp[0][{activeDpCell.c}] = 0 (Base case: 0 items)</span>
+                          ) : activeDpCell.c < DP_WEIGHTS[activeDpCell.r] ? (
+                            <span>
+                              w={activeDpCell.c} &lt; wt={DP_WEIGHTS[activeDpCell.r]} → inherit top:{' '}
+                              <strong>{DP_TABLE[activeDpCell.r][activeDpCell.c]}</strong>
+                            </span>
+                          ) : (
+                            <span>
+                              dp[{activeDpCell.r}][{activeDpCell.c}] = max(dp[
+                              {activeDpCell.r - 1}][{activeDpCell.c}], dp[{activeDpCell.r - 1}][
+                              {activeDpCell.c - DP_WEIGHTS[activeDpCell.r]}] +{' '}
+                              {DP_VALUES[activeDpCell.r]}) ={' '}
+                              <strong>{DP_TABLE[activeDpCell.r][activeDpCell.c]}</strong>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                )}
+
+                {/* Panel 4: AlgoGym Complexity Drill */}
+                {(viewMode === 'all' || activeTab === 'quiz') && (
+                  <li id="card-quiz" className="lp-workbench-card">
+                    <div className="lp-workbench-info">
+                      <div>
+                        <h3 className="lp-card-title">Algorithmic Intuition Drills</h3>
+                        <p className="lp-card-desc">
+                          Predict winners on worst-case distributions, catch off-by-one bugs live in
+                          AlgoGym, and climb Elo tiers with daily challenges.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="lp-btn lp-btn-primary"
+                        onClick={() => handleNavClick('quiz')}
+                      >
+                        <span>Enter AlgoGym</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="lp-workbench-sim">
+                      <div className="lp-sim-widget">
+                        <div className="lp-widget-header">
+                          <span className="lp-widget-title">
+                            <Trophy size={14} aria-hidden="true" />
+                            <span>
+                              Prompt {currentQuizIdx + 1} of {SAMPLE_QUIZ_QUESTIONS.length}
+                            </span>
+                          </span>
+                          <span className="lp-score-pill">Score {quizScore}</span>
+                        </div>
+
+                        <p className="lp-quiz-question">{currentQuiz.question}</p>
+
+                        <div className="lp-quiz-options">
+                          {currentQuiz.options.map((opt, optIdx) => {
+                            const isSelected = selectedQuizOption === optIdx;
+                            const isCorrect =
+                              selectedQuizOption !== null && optIdx === currentQuiz.correct;
+                            const isWrong = isSelected && optIdx !== currentQuiz.correct;
+
+                            return (
+                              <button
+                                key={optIdx}
+                                type="button"
+                                disabled={selectedQuizOption !== null}
+                                className={`lp-quiz-option ${isCorrect ? 'is-correct' : ''} ${isWrong ? 'is-wrong' : ''}`}
+                                onClick={() => handleSelectQuizOption(optIdx)}
+                              >
+                                <span className="lp-quiz-letter">
+                                  {String.fromCharCode(65 + optIdx)}.
+                                </span>
+                                <span>{opt}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <AnimatePresence>
+                          {selectedQuizOption !== null && (
+                            <motion.div
+                              className="lp-quiz-feedback"
+                              aria-live="polite"
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.18 }}
+                            >
+                              <p>
+                                <strong>
+                                  {selectedQuizOption === currentQuiz.correct
+                                    ? 'Correct. '
+                                    : 'Incorrect. '}
+                                </strong>
+                                {currentQuiz.explanation}
+                              </p>
+                              <button
+                                type="button"
+                                className="lp-widget-btn"
+                                onClick={nextQuizQuestion}
+                              >
+                                <span>Next Prompt</span>
+                                <ArrowRight size={12} aria-hidden="true" />
+                              </button>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    </div>
+                  </li>
+                )}
+              </motion.ul>
+            </AnimatePresence>
+          </section>
+
+          {/* 3. Interactive Execution Proof: Code-to-State Stepper + Calibrated Asymptotic Scaling SVG */}
+          <section id="execution" className="lp-section">
+            <div className="lp-section-head">
+              <h2 className="lp-section-title">Inspect execution, not textbook claims</h2>
+            </div>
+
+            <div className="lp-proof-grid">
+              {/* Left: Synchronized Multi-Language Code Stepper */}
+              <div className="lp-proof-card">
+                <div className="lp-proof-header">
+                  <div className="lp-proof-tabs" role="tablist" aria-label="Algorithm implementation">
+                    {(['quicksort', 'bfs', 'knapsack'] as const).map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={codeAlgo === key}
+                        className={`lp-mini-tab ${codeAlgo === key ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setCodeAlgo(key);
+                          setCodeLine(0);
+                        }}
+                      >
+                        {CODE_DEMO_DATA[key].label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="lp-proof-actions">
+                    <div className="lp-lang-pill" role="group" aria-label="Code language">
+                      {(['ts', 'java', 'py'] as const).map((lang) => (
+                        <button
+                          key={lang}
+                          type="button"
+                          className={`lp-lang-btn ${codeLang === lang ? 'is-active' : ''}`}
+                          aria-pressed={codeLang === lang}
+                          onClick={() => setCodeLang(lang)}
+                        >
+                          {lang.toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className={`lp-widget-btn ${isAutoCode ? 'is-running' : ''}`}
+                      onClick={() => setIsAutoCode((p) => !p)}
+                      aria-label={isAutoCode ? 'Pause code tracer' : 'Play code tracer'}
+                    >
+                      {isAutoCode ? (
+                        <Pause size={12} aria-hidden="true" />
+                      ) : (
+                        <Play size={12} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="lp-code-surface">
+                  {activeCodeBlock.code[codeLang].map((lineText, idx) => {
+                    const active = idx === codeLine;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        className={`lp-code-line ${active ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setIsAutoCode(false);
+                          setCodeLine(idx);
+                        }}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="lp-code-beam"
+                            className="lp-code-beam"
+                            transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                          />
+                        )}
+                        <span className="lp-line-num">{idx + 1}</span>
+                        <code>{lineText}</code>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="lp-code-trace" aria-live="polite">
+                  <Code2 size={14} aria-hidden="true" />
+                  <span>{activeCodeBlock.states[codeLine]}</span>
+                </div>
+              </div>
+
+              {/* Right: Calibrated Live Asymptotic Scaling Curve SVG */}
+              <div className="lp-proof-card">
+                <div className="lp-proof-header">
+                  <div className="lp-scaling-title">
+                    <SlidersHorizontal size={14} aria-hidden="true" />
+                    <span>Asymptotic Growth at n = {scalingMetrics.n}</span>
+                  </div>
+                  <div className="lp-scaling-kpis">
+                    <span className="lp-kpi-tag is-fast">
+                      O(n log n): {scalingMetrics.nLogN.toLocaleString()}
+                    </span>
+                    <span className="lp-kpi-tag is-slow">
+                      O(n²): {scalingMetrics.nSquared.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="lp-scaling-svg-wrap">
+                  <svg
+                    viewBox={`0 0 ${scalingPlotGeometry.W} ${scalingPlotGeometry.H}`}
+                    className="lp-scaling-svg"
+                    role="img"
+                    aria-label={`Complexity scaling chart at input size ${scalingMetrics.n}`}
+                  >
+                    {/* Calibrated gridlines */}
+                    {[0.25, 0.5, 0.75, 1].map((frac) => {
+                      const y =
+                        scalingPlotGeometry.padT + scalingPlotGeometry.plotH * (1 - frac);
+                      return (
+                        <line
+                          key={frac}
+                          x1={scalingPlotGeometry.padL}
+                          x2={scalingPlotGeometry.W - scalingPlotGeometry.padR}
+                          y1={y}
+                          y2={y}
+                          className="lp-svg-gridline"
+                        />
+                      );
+                    })}
+
+                    {/* Axes */}
+                    <line
+                      x1={scalingPlotGeometry.padL}
+                      x2={scalingPlotGeometry.padL}
+                      y1={scalingPlotGeometry.padT}
+                      y2={scalingPlotGeometry.padT + scalingPlotGeometry.plotH}
+                      className="lp-svg-axis"
+                    />
+                    <line
+                      x1={scalingPlotGeometry.padL}
+                      x2={scalingPlotGeometry.W - scalingPlotGeometry.padR}
+                      y1={scalingPlotGeometry.padT + scalingPlotGeometry.plotH}
+                      y2={scalingPlotGeometry.padT + scalingPlotGeometry.plotH}
+                      className="lp-svg-axis"
+                    />
+
+                    {/* Axis labels */}
+                    <text
+                      x={scalingPlotGeometry.padL - 8}
+                      y={scalingPlotGeometry.padT + 4}
+                      textAnchor="end"
+                      className="lp-svg-label"
+                    >
+                      1M
+                    </text>
+                    <text
+                      x={scalingPlotGeometry.padL - 8}
+                      y={scalingPlotGeometry.padT + scalingPlotGeometry.plotH * 0.5 + 3}
+                      textAnchor="end"
+                      className="lp-svg-label"
+                    >
+                      250k
+                    </text>
+                    <text
+                      x={scalingPlotGeometry.padL - 8}
+                      y={scalingPlotGeometry.padT + scalingPlotGeometry.plotH + 3}
+                      textAnchor="end"
+                      className="lp-svg-label"
+                    >
+                      0
+                    </text>
+                    <text
+                      x={scalingPlotGeometry.padL}
+                      y={scalingPlotGeometry.H - 10}
+                      textAnchor="start"
+                      className="lp-svg-label"
+                    >
+                      n=10
+                    </text>
+                    <text
+                      x={scalingPlotGeometry.W - scalingPlotGeometry.padR}
+                      y={scalingPlotGeometry.H - 10}
+                      textAnchor="end"
+                      className="lp-svg-label"
+                    >
+                      n=1000
+                    </text>
+
+                    {/* Growth paths */}
+                    <path d={scalingPlotGeometry.quadPath} className="lp-curve-quad" />
+                    <path d={scalingPlotGeometry.nLogNPath} className="lp-curve-nlogn" />
+                    <path d={scalingPlotGeometry.linearPath} className="lp-curve-linear" />
+
+                    {/* Dynamic crosshair anchored to slider */}
+                    <line
+                      x1={scalingPlotGeometry.currentX}
+                      x2={scalingPlotGeometry.currentX}
+                      y1={scalingPlotGeometry.padT}
+                      y2={scalingPlotGeometry.padT + scalingPlotGeometry.plotH}
+                      className="lp-svg-crosshair"
+                    />
+                    <circle
+                      cx={scalingPlotGeometry.currentX}
+                      cy={scalingPlotGeometry.currentYQuad}
+                      r={4.5}
+                      className="lp-dot-quad"
+                    />
+                    <circle
+                      cx={scalingPlotGeometry.currentX}
+                      cy={scalingPlotGeometry.currentYNLogN}
+                      r={4.5}
+                      className="lp-dot-nlogn"
+                    />
+                  </svg>
+                </div>
+
+                <div className="lp-scaling-slider-bar">
+                  <label htmlFor="lp-n-slider" className="lp-slider-label">
+                    Input N
+                  </label>
+                  <input
+                    id="lp-n-slider"
+                    type="range"
+                    min={20}
+                    max={1000}
+                    step={10}
+                    value={scalingN}
+                    onChange={(e) => setScalingN(Number(e.target.value))}
+                    className="lp-range-input"
+                  />
+                  <span className="lp-speedup-badge">
+                    {scalingMetrics.speedup}× fewer ops
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Asymmetric Arena Atlas Grid (Kinetic Micro-SVGs) */}
+          <section id="arenas" className="lp-section">
+            <div className="lp-section-head">
+              <h2 className="lp-section-title">Explore every benchmark workspace</h2>
+            </div>
+
+            <div className="lp-atlas-grid">
+              {[
+                {
+                  page: 'sorting' as NavigationPage,
+                  title: 'Sorting Arena',
+                  desc: 'Race 1–6 comparison and linear bucket sorts side-by-side with live Pareto scatter plots and microsecond timing.',
+                  hotkey: '1',
+                  featured: true,
+                  visual: 'bars' as const,
+                },
+                {
+                  page: 'searching' as NavigationPage,
+                  title: 'Search Arena',
+                  desc: 'Compare Linear, Binary, Jump, Exponential, Interpolation, and Ternary Search on identical probe bounds.',
+                  hotkey: '2',
+                  visual: 'search' as const,
+                },
+                {
+                  page: 'pathfinding' as NavigationPage,
+                  title: 'Pathfinding Grid',
+                  desc: 'Paint walls and terrain weights (Mud, Water, Forest, Mountain) across 7 graph algorithms and 9 maze patterns.',
+                  hotkey: '3',
+                  visual: 'grid' as const,
+                },
+                {
+                  page: 'trees' as NavigationPage,
+                  title: 'Tree Arena',
+                  desc: 'Inspect BST insertions, AVL rotation events (LL, RR, LR, RL), Red-Black recoloring, and 4 tree traversals.',
+                  hotkey: '5',
+                  visual: 'tree' as const,
+                },
+                {
+                  page: 'history' as NavigationPage,
+                  title: 'Benchmarks & Scaling Lab',
+                  desc: 'Analyze P50/P95 percentiles by arena, inspect side-by-side run diffs, and import/export JSON or CSV.',
+                  hotkey: 'H',
+                  visual: 'chart' as const,
+                },
+              ].map((card) => (
+                <motion.button
+                  key={card.page}
+                  type="button"
+                  onClick={() => handleNavClick(card.page)}
+                  className={`lp-atlas-card ${card.featured ? 'is-featured' : ''}`}
+                  whileTap={{ scale: 0.99 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  <div className="lp-atlas-top">
+                    <span className="lp-atlas-title">{card.title}</span>
+                    <kbd className="lp-kbd">{card.hotkey}</kbd>
+                  </div>
+                  <p className="lp-atlas-desc">{card.desc}</p>
+                  <div className="lp-atlas-visual" aria-hidden="true">
+                    {card.visual === 'bars' && (
+                      <div className="lp-micro-bars">
+                        {[36, 72, 50, 92, 62, 84, 42, 68].map((h, i) => (
+                          <span
+                            key={i}
+                            className={`lp-micro-bar ${i === 3 ? 'is-accent' : ''}`}
+                            style={{ height: `${h}%` }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {card.visual === 'search' && (
+                      <div className="lp-micro-search">
+                        {[1, 2, 3, 4, 5, 6].map((slot) => (
+                          <span
+                            key={slot}
+                            className={`lp-micro-slot ${slot === 4 ? 'is-hit' : slot >= 3 && slot <= 5 ? 'is-range' : ''}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {card.visual === 'grid' && (
+                      <svg viewBox="0 0 120 38" className="lp-micro-svg">
+                        <path
+                          d="M6,30 L28,30 L28,12 L68,12 L68,26 L114,26"
+                          className="lp-micro-route"
+                        />
+                        <circle cx="6" cy="30" r="3.5" className="lp-dot-nlogn" />
+                        <circle cx="114" cy="26" r="3.5" className="lp-dot-quad" />
+                      </svg>
+                    )}
+                    {card.visual === 'tree' && (
+                      <svg viewBox="0 0 120 42" className="lp-micro-svg">
+                        <line x1="60" y1="9" x2="36" y2="29" className="lp-micro-edge" />
+                        <line x1="60" y1="9" x2="84" y2="29" className="lp-micro-edge" />
+                        <circle cx="60" cy="9" r="5" className="lp-dot-nlogn" />
+                        <circle cx="36" cy="29" r="5" className="lp-micro-node" />
+                        <circle cx="84" cy="29" r="5" className="lp-dot-quad" />
+                      </svg>
+                    )}
+                    {card.visual === 'chart' && (
+                      <svg viewBox="0 0 120 40" className="lp-micro-svg">
+                        <path
+                          d="M4,34 C34,32 66,22 116,6"
+                          className="lp-micro-route"
+                        />
+                        <circle cx="84" cy="17" r="3.5" className="lp-dot-quad" />
+                      </svg>
+                    )}
+                  </div>
+                </motion.button>
+              ))}
+            </div>
+          </section>
+
+          {/* 5. Searchable Algorithm Directory */}
+          <section id="directory" className="lp-section">
+            <div className="lp-section-head">
+              <h2 className="lp-section-title">Algorithm Directory</h2>
+            </div>
+
+            <Suspense
+              fallback={<div className="lp-canvas-skeleton" aria-label="Loading directory…" />}
+            >
+              <AlgorithmMatrix hideHeader onNavigate={handleNavClick} />
+            </Suspense>
+          </section>
+
+          {/* 6. Command Close Band */}
+          <section className="lp-close-band">
+            <div className="lp-close-inner">
+              <div className="lp-close-copy">
+                <h2 className="lp-close-title">Start a deterministic race</h2>
+                <p className="lp-close-sub">
+                  Open any arena directly or press <kbd className="lp-kbd">Ctrl K</kbd> anywhere on
+                  Overview to jump to a workspace.
+                </p>
+              </div>
+              <div className="lp-close-actions">
+                <button
+                  type="button"
+                  className="lp-btn lp-btn-primary lp-btn-lg"
+                  onClick={() => handleNavClick('sorting')}
+                >
+                  <span>Open Sorting Arena</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="lp-btn lp-btn-secondary lp-btn-lg"
+                  onClick={() => handleNavClick('history')}
+                >
+                  <History size={15} aria-hidden="true" />
+                  <span>Benchmarks</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        {/* Footer */}
+        <footer className="lp-footer">
+          <div className="lp-footer-grid">
+            <div className="lp-footer-brand">
+              <button
+                type="button"
+                className="lp-brand-btn"
+                onClick={() => scrollToSection('lp-hero')}
+                aria-label="Back to top"
+              >
+                <AlgoRaceLogo size={26} showText={true} />
+              </button>
+              <p>
+                Real-time algorithm visualization and microsecond benchmarking workbench built with
+                React 18, TypeScript, Spring Boot 3.4, and HTML5 Canvas.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="lp-footer-heading">Arenas</h3>
+              <ul className="lp-footer-list">
+                <li>
+                  <button type="button" onClick={() => handleNavClick('sorting')}>
+                    <span>Sorting Arena</span>
+                    <kbd className="lp-kbd">1</kbd>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => handleNavClick('searching')}>
+                    <span>Search Arena</span>
+                    <kbd className="lp-kbd">2</kbd>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => handleNavClick('pathfinding')}>
+                    <span>Pathfinding Grid</span>
+                    <kbd className="lp-kbd">3</kbd>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => handleNavClick('dp')}>
+                    <span>DP Matrix</span>
+                    <kbd className="lp-kbd">4</kbd>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => handleNavClick('trees')}>
+                    <span>Tree Arena</span>
+                    <kbd className="lp-kbd">5</kbd>
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="lp-footer-heading">Workspaces</h3>
+              <ul className="lp-footer-list">
+                <li>
+                  <button type="button" onClick={() => handleNavClick('quiz')}>
+                    <span>AlgoGym Arena</span>
+                    <kbd className="lp-kbd">Q</kbd>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => handleNavClick('history')}>
+                    <span>Benchmarks</span>
+                    <kbd className="lp-kbd">H</kbd>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => handleNavClick('settings')}>
+                    <span>Settings</span>
+                    <kbd className="lp-kbd">S</kbd>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => setPaletteOpen(true)}>
+                    <span>Command Launcher</span>
+                    <kbd className="lp-kbd">Ctrl K</kbd>
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="lp-footer-heading">Project</h3>
+              <ul className="lp-footer-list">
+                <li>
+                  <a
+                    href="https://github.com/Sanan507/AlgorithmRaceVisualizer"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <span>GitHub Repository</span>
+                    <span className="lp-star-badge">
+                      <Star size={12} aria-hidden="true" /> Star
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <button type="button" onClick={() => scrollToSection('execution')}>
+                    <span>Engine &amp; Scaling</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => scrollToSection('directory')}>
+                    <span>Algorithm Directory</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => handleNavClick('settings')}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Settings size={13} aria-hidden="true" /> Color Vision &amp; Audio
+                    </span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="lp-footer-bottom">
+            <span>© 2026 AlgoRace. Built by Muhammad Sanan Sarwar.</span>
+            <span className="lp-footer-tech">
+              React 18 · TypeScript · Java 21 · Spring Boot 3.4 · Canvas 2D
+            </span>
+          </div>
+        </footer>
+      </div>
+    </MotionConfig>
   );
 }

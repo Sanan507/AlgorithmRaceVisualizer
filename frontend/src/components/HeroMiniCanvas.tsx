@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Play, Pause, RotateCcw, Zap } from 'lucide-react';
+import { Play, Pause, RotateCcw, Trophy } from 'lucide-react';
 import { getCanvasScale } from '../utils/canvasScale';
+import { getCanvasPalette, type CanvasPalette } from '../utils/canvasPalette';
 
 interface Step {
   array: number[];
@@ -31,8 +32,8 @@ export function HeroMiniCanvas() {
   const [isVisible, setIsVisible] = useState(true);
   const [lane1Algo] = useState('Quick Sort');
   const [lane2Algo] = useState('Bubble Sort');
-  const [lane1Stats, setLane1Stats] = useState({ comparisons: 0, swaps: 0, status: 'Racing...' });
-  const [lane2Stats, setLane2Stats] = useState({ comparisons: 0, swaps: 0, status: 'Racing...' });
+  const [lane1Stats, setLane1Stats] = useState({ comparisons: 0, swaps: 0, status: 'Racing' });
+  const [lane2Stats, setLane2Stats] = useState({ comparisons: 0, swaps: 0, status: 'Racing' });
 
   const stateRef = useRef<{
     lane1Steps: Step[];
@@ -208,9 +209,10 @@ export function HeroMiniCanvas() {
     yOffset: number,
     width: number,
     height: number,
-    _title: string,
+    title: string,
     step: Step | undefined,
-    primaryGlow: string
+    baseColor: string,
+    palette: CanvasPalette
   ) => {
     if (!step) return;
 
@@ -222,51 +224,33 @@ export function HeroMiniCanvas() {
 
     const maxVal = 100;
 
+    ctx.fillStyle = palette.labelDefault;
+    ctx.font = '600 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(title.toUpperCase(), padding, yOffset + 2);
+
     step.array.forEach((val, i) => {
-      const barHeight = (val / maxVal) * (height - 25);
+      const barHeight = (val / maxVal) * (height - 28);
       const x = padding + i * (barWidth + barGap);
       const y = yOffset + height - barHeight;
 
-      let fillStyle = '#334155';
-      let shadowColor = 'transparent';
-      let shadowBlur = 0;
-
+      let fillStyle = baseColor;
       if (step.sorted.includes(i)) {
-        fillStyle = '#10b981';
-        shadowColor = 'rgba(16, 185, 129, 0.5)';
-        shadowBlur = 8;
+        fillStyle = palette.sortedTop;
       } else if (step.swapping.includes(i)) {
-        fillStyle = '#ec4899';
-        shadowColor = 'rgba(236, 72, 153, 0.8)';
-        shadowBlur = 12;
+        fillStyle = palette.pivotTop;
       } else if (step.comparing.includes(i)) {
-        fillStyle = '#f59e0b';
-        shadowColor = 'rgba(245, 158, 11, 0.7)';
-        shadowBlur = 10;
+        fillStyle = palette.compareTop;
       } else if (step.pivot === i) {
-        fillStyle = '#c084fc';
-        shadowColor = 'rgba(192, 132, 252, 0.8)';
-        shadowBlur = 12;
-      } else {
-        fillStyle = primaryGlow;
+        fillStyle = palette.mergeTop;
       }
 
       const radius = 3;
-      if (shadowBlur > 0 && !isMobileDevice) {
-        ctx.save();
-        ctx.fillStyle = fillStyle;
-        ctx.shadowColor = shadowColor;
-        ctx.shadowBlur = shadowBlur;
-        ctx.beginPath();
-        ctx.roundRect(x, y, barWidth, barHeight, [radius, radius, 0, 0]);
-        ctx.fill();
-        ctx.restore();
-      } else {
-        ctx.fillStyle = fillStyle;
-        ctx.beginPath();
-        ctx.roundRect(x, y, barWidth, barHeight, [radius, radius, 0, 0]);
-        ctx.fill();
-      }
+      ctx.fillStyle = fillStyle;
+      ctx.beginPath();
+      ctx.roundRect(x, y, barWidth, barHeight, [radius, radius, 0, 0]);
+      ctx.fill();
     });
   };
 
@@ -288,16 +272,16 @@ export function HeroMiniCanvas() {
       canvas.height = targetH;
     }
 
+    const palette = getCanvasPalette();
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    // Background fill
-    ctx.fillStyle = '#090b10';
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle Grid background - single batched stroke on desktop, skipped on mobile
     if (!isMobileDevice) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+      ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 0; x < width; x += 24) {
@@ -311,38 +295,37 @@ export function HeroMiniCanvas() {
       ctx.stroke();
     }
 
-    const laneHeight = (height - 30) / 2;
+    const laneHeight = (height - 32) / 2;
 
-    // Draw Lane 1 (QuickSort)
     drawLane(
       ctx,
       0,
-      15,
+      10,
       width,
       laneHeight,
       lane1Algo,
       stateRef.current.lane1Steps[stateRef.current.lane1Idx],
-      '#a855f7'
+      palette.barTop,
+      palette
     );
 
-    // Divider line
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.strokeStyle = palette.isLight ? 'rgba(20, 21, 24, 0.08)' : 'rgba(255, 255, 255, 0.08)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(15, laneHeight + 15);
-    ctx.lineTo(width - 15, laneHeight + 15);
+    ctx.moveTo(15, laneHeight + 16);
+    ctx.lineTo(width - 15, laneHeight + 16);
     ctx.stroke();
 
-    // Draw Lane 2 (BubbleSort)
     drawLane(
       ctx,
       0,
-      laneHeight + 25,
+      laneHeight + 24,
       width,
       laneHeight,
       lane2Algo,
       stateRef.current.lane2Steps[stateRef.current.lane2Idx],
-      '#3b82f6'
+      palette.mergeTop,
+      palette
     );
   }, [lane1Algo, lane2Algo, isMobileDevice]);
 
@@ -357,8 +340,8 @@ export function HeroMiniCanvas() {
     stateRef.current.lane1Idx = 0;
     stateRef.current.lane2Idx = 0;
 
-    setLane1Stats({ comparisons: 0, swaps: 0, status: 'Racing...' });
-    setLane2Stats({ comparisons: 0, swaps: 0, status: 'Racing...' });
+    setLane1Stats({ comparisons: 0, swaps: 0, status: 'Racing' });
+    setLane2Stats({ comparisons: 0, swaps: 0, status: 'Racing' });
     renderCanvas();
   }, [renderCanvas, isMobileDevice]);
 
@@ -401,7 +384,18 @@ export function HeroMiniCanvas() {
       ro.observe(canvas);
     }
 
-    return () => ro.disconnect();
+    const mo = new MutationObserver(() => {
+      renderCanvas();
+    });
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-accessibility', 'class'],
+    });
+
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, [renderCanvas]);
 
   // Main animation timer effect - requestAnimationFrame with throttled state updates
@@ -443,13 +437,13 @@ export function HeroMiniCanvas() {
           setLane1Stats({
             comparisons: Math.floor(stateRef.current.lane1Idx * 0.8),
             swaps: Math.floor(stateRef.current.lane1Idx * 0.4),
-            status: l1Finished ? 'Winner 🏆' : 'Racing...',
+            status: l1Finished ? 'Winner' : 'Racing',
           });
 
           setLane2Stats({
             comparisons: Math.floor(stateRef.current.lane2Idx * 0.9),
             swaps: Math.floor(stateRef.current.lane2Idx * 0.5),
-            status: l2Finished ? 'Completed' : 'Racing...',
+            status: l2Finished ? 'Finished' : 'Racing',
           });
         }
 
@@ -483,19 +477,21 @@ export function HeroMiniCanvas() {
         </div>
         <div className="hero-canvas-actions">
           <button
+            type="button"
             className="hero-canvas-btn"
             onClick={() => setIsPlaying(!isPlaying)}
             title={isPlaying ? 'Pause Simulator' : 'Play Simulator'}
           >
-            {isPlaying ? <Pause size={14} /> : <Play size={14} />}
+            {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
             <span>{isPlaying ? 'Pause' : 'Play'}</span>
           </button>
           <button
+            type="button"
             className="hero-canvas-btn"
             onClick={resetRace}
             title="Generate New Dataset"
           >
-            <RotateCcw size={14} />
+            <RotateCcw size={14} aria-hidden="true" />
             <span>Shuffle</span>
           </button>
         </div>
@@ -511,20 +507,19 @@ export function HeroMiniCanvas() {
 
       <div className="hero-canvas-footer-stats">
         <div className="lane-stat-pill lane-1-pill">
-          <Zap size={13} className="pill-icon" />
-          <span className="pill-title">{lane1Algo}:</span>
-          <span className="pill-val tabular-nums">{lane1Stats.comparisons} comps</span>
-          <span className={`pill-badge ${lane1Stats.status.includes('Winner') ? 'badge-winner' : ''}`}>
-            · {lane1Stats.status}
+          <span className="pill-title">{lane1Algo}</span>
+          <span className="pill-val tabular-nums">{lane1Stats.comparisons} cmp</span>
+          <span className={`pill-badge ${lane1Stats.status === 'Winner' ? 'badge-winner' : ''}`}>
+            {lane1Stats.status === 'Winner' && <Trophy size={11} aria-hidden="true" style={{ marginRight: 4, verticalAlign: '-1px' }} />}
+            {lane1Stats.status}
           </span>
         </div>
 
         <div className="lane-stat-pill lane-2-pill">
-          <Zap size={13} className="pill-icon" />
-          <span className="pill-title">{lane2Algo}:</span>
-          <span className="pill-val tabular-nums">{lane2Stats.comparisons} comps</span>
-          <span className={`pill-badge ${lane2Stats.status.includes('Winner') ? 'badge-winner' : ''}`}>
-            · {lane2Stats.status}
+          <span className="pill-title">{lane2Algo}</span>
+          <span className="pill-val tabular-nums">{lane2Stats.comparisons} cmp</span>
+          <span className={`pill-badge ${lane2Stats.status === 'Winner' ? 'badge-winner' : ''}`}>
+            {lane2Stats.status}
           </span>
         </div>
       </div>
