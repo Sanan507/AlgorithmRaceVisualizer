@@ -1,14 +1,11 @@
-import { useState, useEffect, lazy, Suspense, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, lazy, Suspense, useCallback } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { AlgoRaceLogo } from '../components/AlgoRaceLogo';
 import {
   BarChart3,
   Binary,
-  GitBranch,
-  Volume2,
   AudioWaveform,
   Shuffle,
-  Zap,
   ArrowRight,
   Cpu,
   Layers,
@@ -24,16 +21,30 @@ import {
   Check,
   Compass,
   Gauge,
-  ShieldCheck,
-  Sliders,
-  ChevronLeft,
-  ChevronRight,
+  AlertTriangle,
+  Star,
+  History,
+  Settings,
 } from 'lucide-react';
 
-const HeroMiniCanvas = lazy(() => import('../components/HeroMiniCanvas').then(m => ({ default: m.HeroMiniCanvas })));
-const AlgorithmMatrix = lazy(() => import('../components/AlgorithmMatrix').then(m => ({ default: m.AlgorithmMatrix })));
+const HeroMiniCanvas = lazy(() =>
+  import('../components/HeroMiniCanvas').then((m) => ({ default: m.HeroMiniCanvas }))
+);
+const AlgorithmMatrix = lazy(() =>
+  import('../components/AlgorithmMatrix').then((m) => ({ default: m.AlgorithmMatrix }))
+);
 
-export type NavigationPage = 'sorting' | 'searching' | 'pathfinding' | 'dp' | 'trees' | 'quiz' | 'history' | 'settings';
+export type NavigationPage =
+  | 'sorting'
+  | 'searching'
+  | 'pathfinding'
+  | 'dp'
+  | 'trees'
+  | 'quiz'
+  | 'history'
+  | 'settings';
+
+type WorkbenchTab = 'sorting' | 'pathfinding' | 'dp' | 'quiz';
 
 interface Props {
   onNavigate: (page: NavigationPage) => void;
@@ -48,26 +59,194 @@ interface QuizQuestion {
   explanation: string;
 }
 
-const SAMPLE_QUIZ_QUESTIONS: QuizQuestion[] = [
+const SAMPLE_QUIZ_QUESTIONS: readonly QuizQuestion[] = [
   {
-    question: 'What is the worst-case time complexity of QuickSort when the pivot chosen is always an extreme element?',
+    question:
+      'What is the worst-case time complexity of Quick Sort when the chosen pivot is always an extreme element?',
     options: ['O(n log n)', 'O(n²)', 'O(n)', 'O(log n)'],
     correct: 1,
-    explanation: 'Unbalanced partitions of size (n - 1) and 0 produce a recursion tree of depth n, yielding O(n²) total comparisons.',
+    explanation:
+      'Unbalanced partitions of size (n - 1) and 0 produce a recursion tree of depth n, yielding O(n²) comparisons.',
   },
   {
-    question: 'Which traversal algorithm guarantees shortest path on an unweighted grid with minimum overhead?',
-    options: ['Depth-First Search (DFS)', 'Breadth-First Search (BFS)', 'Bellman-Ford', 'Floyd-Warshall'],
+    question:
+      'Which graph traversal guarantees the shortest path on an unweighted grid with equal edge costs?',
+    options: [
+      'Depth-First Search (DFS)',
+      'Breadth-First Search (BFS)',
+      'Greedy Best-First',
+      'Randomized Walk',
+    ],
     correct: 1,
-    explanation: 'Breadth-First Search explores vertices in order of frontier distance, guaranteeing the shortest unweighted path in O(V + E).',
+    explanation:
+      'Breadth-First Search expands nodes layer by layer in order of distance from the start, guaranteeing the shortest unweighted route in O(V + E).',
   },
   {
-    question: 'In dynamic programming, what principle enables caching identical subproblem solutions?',
-    options: ['Overlapping Subproblems', 'Greedy Choice Property', 'Amortized Time Complexity', 'Bitmask Permutations'],
+    question:
+      'In dynamic programming, which property allows reusing solutions stored in a recurrence table?',
+    options: [
+      'Overlapping Subproblems',
+      'Greedy Choice Property',
+      'Amortized Doubling',
+      'Tail Recursion',
+    ],
     correct: 0,
-    explanation: 'Overlapping subproblems allow storing computed results in memoization tables or matrices, eliminating redundant recalculation.',
+    explanation:
+      'Overlapping subproblems ensure identical sub-states recur across branches so memoizing each table cell prevents duplicate work.',
   },
 ];
+
+const ARENA_JUMP_ITEMS: readonly {
+  page: NavigationPage;
+  label: string;
+  hotkey: string;
+  icon: typeof BarChart3;
+}[] = [
+  { page: 'sorting', label: 'Sorting Arena', hotkey: '1', icon: BarChart3 },
+  { page: 'searching', label: 'Search Arena', hotkey: '2', icon: Binary },
+  { page: 'pathfinding', label: 'Pathfinding Grid', hotkey: '3', icon: Compass },
+  { page: 'dp', label: 'DP Matrix', hotkey: '4', icon: Layers },
+  { page: 'trees', label: 'Tree Arena', hotkey: '5', icon: Cpu },
+  { page: 'quiz', label: 'AlgoGym', hotkey: 'Q', icon: Trophy },
+];
+
+const WORKBENCH_TABS: readonly {
+  key: WorkbenchTab;
+  label: string;
+  icon: typeof BarChart3;
+}[] = [
+  { key: 'sorting', label: 'Sorting Stepper', icon: BarChart3 },
+  { key: 'pathfinding', label: 'Pathfinding Grid', icon: Compass },
+  { key: 'dp', label: 'DP Matrix', icon: Layers },
+  { key: 'quiz', label: 'Complexity Drill', icon: Trophy },
+];
+
+const ENGINE_SPEC_ITEMS: readonly {
+  title: string;
+  detail: string;
+  icon: typeof Gauge;
+}[] = [
+  {
+    title: 'Hardware 60 FPS Canvas',
+    detail:
+      'All bars, grid frontiers, and tree rotations paint directly through Canvas 2D bitmaps without DOM layout thrashing.',
+    icon: Gauge,
+  },
+  {
+    title: 'Deterministic Seed Parity',
+    detail:
+      'Up to six contenders execute against identical generated array seeds, maze topologies, and recurrence targets.',
+    icon: Shuffle,
+  },
+  {
+    title: 'Adaptive Microsecond Calibration',
+    detail:
+      'Short simulations run inside calibrated multi-pass timing windows so fast algorithms resolve down to microseconds.',
+    icon: Activity,
+  },
+  {
+    title: 'Logarithmic Acoustic Synthesis',
+    detail:
+      'Web Audio oscillators map element magnitudes across 120 Hz–1200 Hz during active comparisons and swaps.',
+    icon: AudioWaveform,
+  },
+];
+
+const COMPARISON_ROWS: readonly {
+  dimension: string;
+  isolated: string;
+  algorace: string;
+}[] = [
+  {
+    dimension: 'Execution Model',
+    isolated: 'Single algorithm in isolation',
+    algorace: 'Up to 6 lanes racing simultaneously',
+  },
+  {
+    dimension: 'Dataset Parity',
+    isolated: 'Independent unseeded arrays',
+    algorace: 'Shared PRNG seed and identical obstacles',
+  },
+  {
+    dimension: 'Timing Resolution',
+    isolated: 'Rounded millisecond timers',
+    algorace: 'Microsecond calibration and Pareto plots',
+  },
+  {
+    dimension: 'Timeline & Replay',
+    isolated: 'Play and pause only',
+    algorace: 'Frame-by-frame scrub with step ledger',
+  },
+  {
+    dimension: 'Offline Resilience',
+    isolated: 'Fails without backend API',
+    algorace: 'Spring Boot 3.4 API + Web Worker fallback',
+  },
+];
+
+const INITIAL_GRID_WALLS = (() => {
+  const initial = new Array<boolean>(49).fill(false);
+  [8, 9, 10, 17, 24, 25, 26, 31, 38, 39, 40].forEach((idx) => {
+    initial[idx] = true;
+  });
+  return initial;
+})();
+
+const DP_WEIGHTS = [0, 2, 3, 4, 5] as const;
+const DP_VALUES = [0, 3, 4, 5, 8] as const;
+const DP_TABLE: readonly number[][] = (() => {
+  const table: number[][] = Array.from({ length: 5 }, () => new Array<number>(6).fill(0));
+  for (let i = 1; i <= 4; i++) {
+    for (let w = 1; w <= 5; w++) {
+      if (DP_WEIGHTS[i] <= w) {
+        table[i][w] = Math.max(table[i - 1][w], table[i - 1][w - DP_WEIGHTS[i]] + DP_VALUES[i]);
+      } else {
+        table[i][w] = table[i - 1][w];
+      }
+    }
+  }
+  return table;
+})();
+
+function solveGridPath(walls: boolean[]): { path: number[]; visitedCount: number } {
+  const start = 0;
+  const target = 48;
+  const queue: number[] = [start];
+  const visited = new Set<number>([start]);
+  const parent = new Map<number, number>();
+
+  while (queue.length > 0) {
+    const curr = queue.shift()!;
+    if (curr === target) {
+      const path: number[] = [];
+      let trace = target;
+      while (trace !== start) {
+        path.push(trace);
+        trace = parent.get(trace)!;
+      }
+      path.push(start);
+      return { path, visitedCount: visited.size };
+    }
+
+    const r = Math.floor(curr / 7);
+    const c = curr % 7;
+    const candidates: number[] = [];
+    if (r > 0) candidates.push(curr - 7);
+    if (r < 6) candidates.push(curr + 7);
+    if (c > 0) candidates.push(curr - 1);
+    if (c < 6) candidates.push(curr + 1);
+
+    for (const next of candidates) {
+      if (!walls[next] && !visited.has(next)) {
+        visited.add(next);
+        parent.set(next, curr);
+        queue.push(next);
+      }
+    }
+  }
+
+  return { path: [], visitedCount: visited.size };
+}
 
 export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
   const { themeMode, toggleTheme } = useTheme();
@@ -75,10 +254,10 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
   const handleToggleTheme = setDarkMode ? () => setDarkMode(!isDark) : toggleTheme;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [bannerVisible, setBannerVisible] = useState(true);
-  const [activeTab, setActiveTab] = useState<'sorting' | 'pathfinding' | 'dp' | 'quiz'>('sorting');
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>('sorting');
+  const [viewMode, setViewMode] = useState<'tabbed' | 'all'>('tabbed');
 
-  // ── 1. Interactive Sorting Stepper State ──
+  // 1. Bubble Sort Stepper state
   const [sortBars, setSortBars] = useState<number[]>([52, 24, 78, 31, 95, 63, 17, 84]);
   const [sortMachine, setSortMachine] = useState<{ i: number; j: number; isSorted: boolean }>({
     i: 0,
@@ -91,71 +270,38 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
   const [sortComps, setSortComps] = useState(0);
   const [sortSwaps, setSortSwaps] = useState(0);
   const [isAutoSorting, setIsAutoSorting] = useState(false);
+  const clearHighlightTimerRef = useRef<number | null>(null);
 
-  // ── 2. Interactive Pathfinding 7x7 Grid State ──
-  const [gridWalls, setGridWalls] = useState<boolean[]>(() => {
-    const initial = new Array(49).fill(false);
-    [8, 9, 10, 17, 24, 25, 26, 31, 38, 39, 40].forEach(idx => {
-      initial[idx] = true;
-    });
-    return initial;
-  });
+  // 2. Interactive 7x7 Pathfinding Grid
+  const [gridWalls, setGridWalls] = useState<boolean[]>(() => [...INITIAL_GRID_WALLS]);
 
-  // ── 3. Interactive DP Knapsack Matrix State ──
+  // 3. Interactive DP Knapsack Cell Inspection
   const [activeDpCell, setActiveDpCell] = useState<{ r: number; c: number }>({ r: 2, c: 3 });
 
-  // ── 4. Interactive AlgoGym Quiz State ──
+  // 4. Interactive Complexity Drill
   const [currentQuizIdx, setCurrentQuizIdx] = useState(0);
   const [selectedQuizOption, setSelectedQuizOption] = useState<number | null>(null);
   const [quizScore, setQuizScore] = useState(0);
 
+  useEffect(() => {
+    return () => {
+      if (clearHighlightTimerRef.current !== null) {
+        window.clearTimeout(clearHighlightTimerRef.current);
+      }
+    };
+  }, []);
+
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
-    if (id === 'hero') {
+    if (id === 'lp-hero') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     const el = document.getElementById(id);
     if (el) {
-      const navOffset = 76;
-      const elementPosition = el.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - navOffset;
-      window.scrollTo({
-        top: Math.max(0, offsetPosition),
-        behavior: 'smooth',
-      });
+      const top = el.getBoundingClientRect().top + window.scrollY - 76;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }
-  };
-
-  const [viewMode, setViewMode] = useState<'tabbed' | 'all'>('tabbed');
-
-  const ARENAS_LIST = [
-    { key: 'sorting' as const, label: 'Sorting Arena', id: 'card-sorting' },
-    { key: 'pathfinding' as const, label: 'Pathfinding Grid', id: 'card-pathfinding' },
-    { key: 'dp' as const, label: 'DP Matrix', id: 'card-dp' },
-    { key: 'quiz' as const, label: 'Complexity Drills', id: 'card-quiz' },
-  ];
-
-  const handleTabClick = (key: 'sorting' | 'pathfinding' | 'dp' | 'quiz', id: string) => {
-    setActiveTab(key);
-    if (viewMode === 'all') {
-      const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
-  };
-
-  const handlePrevArena = () => {
-    const idx = ARENAS_LIST.findIndex(a => a.key === activeTab);
-    const prevIdx = (idx - 1 + ARENAS_LIST.length) % ARENAS_LIST.length;
-    setActiveTab(ARENAS_LIST[prevIdx].key);
-  };
-
-  const handleNextArena = () => {
-    const idx = ARENAS_LIST.findIndex(a => a.key === activeTab);
-    const nextIdx = (idx + 1) % ARENAS_LIST.length;
-    setActiveTab(ARENAS_LIST[nextIdx].key);
   };
 
   const handleNavClick = (page: NavigationPage) => {
@@ -163,7 +309,13 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     onNavigate(page);
   };
 
-  // ── Step-by-Step Sorting Machine ──
+  const handleTabClick = (key: WorkbenchTab, cardId: string) => {
+    setActiveTab(key);
+    if (viewMode === 'all') {
+      document.getElementById(cardId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const stepSort = useCallback(() => {
     if (sortMachine.isSorted) {
       setSortedIdxs(sortBars.map((_, idx) => idx));
@@ -213,23 +365,28 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     setSortedIdxs(newSorted);
     setSortMachine({ i: nextI, j: nextJ, isSorted: isDone });
 
-    setTimeout(() => {
+    if (clearHighlightTimerRef.current !== null) {
+      window.clearTimeout(clearHighlightTimerRef.current);
+    }
+    clearHighlightTimerRef.current = window.setTimeout(() => {
       setComparingIdxs([]);
       setSwappingIdxs([]);
     }, 240);
   }, [sortBars, sortMachine, sortComps, sortSwaps, sortedIdxs]);
 
-  // Auto-run sorting animation loop
   useEffect(() => {
     if (!isAutoSorting) return;
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
       stepSort();
     }, 320);
-    return () => clearInterval(timer);
+    return () => window.clearInterval(timer);
   }, [isAutoSorting, stepSort]);
 
   const shuffleSort = () => {
     setIsAutoSorting(false);
+    if (clearHighlightTimerRef.current !== null) {
+      window.clearTimeout(clearHighlightTimerRef.current);
+    }
     const fresh = Array.from({ length: 8 }, () => Math.floor(Math.random() * 80) + 15);
     setSortBars(fresh);
     setSortMachine({ i: 0, j: 0, isSorted: false });
@@ -240,10 +397,9 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
     setSortSwaps(0);
   };
 
-  // ── 7x7 BFS Pathfinding Grid ──
   const toggleGridWall = (idx: number) => {
     if (idx === 0 || idx === 48) return;
-    setGridWalls(prev => {
+    setGridWalls((prev) => {
       const next = [...prev];
       next[idx] = !next[idx];
       return next;
@@ -251,996 +407,891 @@ export function LandingPage({ onNavigate, darkMode, setDarkMode }: Props) {
   };
 
   const randomizeMaze = () => {
-    const next = new Array(49).fill(false);
+    const next = new Array<boolean>(49).fill(false);
     for (let i = 1; i < 48; i++) {
-      if (Math.random() < 0.28) {
-        next[i] = true;
-      }
+      if (Math.random() < 0.28) next[i] = true;
     }
     setGridWalls(next);
   };
 
   const clearMaze = () => {
-    setGridWalls(new Array(49).fill(false));
+    setGridWalls(new Array<boolean>(49).fill(false));
   };
 
-  const computeShortestPath = () => {
-    const start = 0;
-    const target = 48;
-    const queue: number[] = [start];
-    const visited = new Set<number>([start]);
-    const parent = new Map<number, number>();
+  const { path: computedPath, visitedCount } = useMemo(
+    () => solveGridPath(gridWalls),
+    [gridWalls]
+  );
 
-    const getNeighbors = (node: number) => {
-      const r = Math.floor(node / 7);
-      const c = node % 7;
-      const neighbors: number[] = [];
-      if (r > 0) neighbors.push(node - 7);
-      if (r < 6) neighbors.push(node + 7);
-      if (c > 0) neighbors.push(node - 1);
-      if (c < 6) neighbors.push(node + 1);
-      return neighbors.filter(n => !gridWalls[n]);
-    };
-
-    let found = false;
-    while (queue.length > 0) {
-      const curr = queue.shift()!;
-      if (curr === target) {
-        found = true;
-        break;
-      }
-      for (const n of getNeighbors(curr)) {
-        if (!visited.has(n)) {
-          visited.add(n);
-          parent.set(n, curr);
-          queue.push(n);
-        }
-      }
-    }
-
-    const path: number[] = [];
-    if (found) {
-      let curr = target;
-      while (curr !== start) {
-        path.push(curr);
-        curr = parent.get(curr)!;
-      }
-      path.push(start);
-    }
-    return { path, visitedCount: visited.size };
-  };
-
-  const { path: computedPath, visitedCount } = computeShortestPath();
-
-  // ── DP Knapsack Calculation ──
-  const dpWeights = [0, 2, 3, 4, 5];
-  const dpValues = [0, 3, 4, 5, 8];
-
-  const computeDpTable = () => {
-    const table: number[][] = Array.from({ length: 5 }, () => new Array(6).fill(0));
-    for (let i = 1; i <= 4; i++) {
-      for (let w = 1; w <= 5; w++) {
-        if (dpWeights[i] <= w) {
-          table[i][w] = Math.max(table[i - 1][w], table[i - 1][w - dpWeights[i]] + dpValues[i]);
-        } else {
-          table[i][w] = table[i - 1][w];
-        }
-      }
-    }
-    return table;
-  };
-  const dpTable = computeDpTable();
-
-  // ── AlgoGym Quiz ──
   const currentQuiz = SAMPLE_QUIZ_QUESTIONS[currentQuizIdx];
   const handleSelectQuizOption = (optIdx: number) => {
     if (selectedQuizOption !== null) return;
     setSelectedQuizOption(optIdx);
     if (optIdx === currentQuiz.correct) {
-      setQuizScore(s => s + 1);
+      setQuizScore((s) => s + 1);
     }
   };
 
   const nextQuizQuestion = () => {
     setSelectedQuizOption(null);
-    setCurrentQuizIdx(prev => (prev + 1) % SAMPLE_QUIZ_QUESTIONS.length);
+    setCurrentQuizIdx((prev) => (prev + 1) % SAMPLE_QUIZ_QUESTIONS.length);
   };
 
   return (
-    <div className={`landing-page ${!isDark ? 'light-mode' : ''} gitlab-landing`}>
-      <div className="gl-bg-mesh" />
-      <div className="gl-grid-pattern" />
+    <div className={`landing-page lp-shell ${!isDark ? 'light-mode' : ''}`}>
+      <a href="#lp-hero" className="lp-skip-link">
+        Skip to content
+      </a>
 
-      {/* ── 1. Sticky Navbar ── */}
-      <header className="gl-navbar">
-        <div className="gl-nav-brand" onClick={() => scrollToSection('hero')}>
-          <AlgoRaceLogo size={30} showText={true} />
-        </div>
-
-        <nav className="gl-nav-links" aria-label="Main Navigation">
-          <button type="button" onClick={() => scrollToSection('showcase')} className="gl-nav-link-btn">
-            <span>Arenas</span>
-          </button>
-          <button type="button" onClick={() => scrollToSection('simulator')} className="gl-nav-link-btn">
-            <span>Simulator</span>
-          </button>
-          <button type="button" onClick={() => scrollToSection('architecture')} className="gl-nav-link-btn">
-            <span>Architecture</span>
-          </button>
-          <button type="button" onClick={() => scrollToSection('specs')} className="gl-nav-link-btn">
-            <span>Specs</span>
-          </button>
-          <button type="button" onClick={() => scrollToSection('matrix')} className="gl-nav-link-btn">
-            <span>Matrix</span>
-          </button>
-        </nav>
-
-        <div className="gl-nav-actions">
+      {/* Top Workbench Header */}
+      <header className="lp-navbar">
+        <div className="lp-navbar-inner">
           <button
             type="button"
-            className="gl-theme-toggle"
-            onClick={handleToggleTheme}
-            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className="lp-brand-btn"
+            onClick={() => scrollToSection('lp-hero')}
+            aria-label="AlgoRace home"
           >
-            {isDark ? <Sun size={16} /> : <Moon size={16} />}
+            <AlgoRaceLogo size={28} showText={true} tagline="Benchmark Engine" />
           </button>
 
-          <button
-            type="button"
-            className="gl-btn-primary"
-            onClick={() => handleNavClick('sorting')}
-          >
-            <Zap size={15} />
-            <span>Launch Arena</span>
-            <ArrowRight size={14} />
-          </button>
-
-          <button
-            type="button"
-            className="gl-menu-mobile-btn"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle Menu"
-          >
-            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
-        </div>
-
-        {mobileMenuOpen && (
-          <nav className="gl-mobile-drawer">
-            <button type="button" onClick={() => scrollToSection('showcase')} className="gl-nav-link-btn">
-              <Layers size={16} className="text-amber-400" />
-              <span>Arenas Showcase</span>
-            </button>
-            <button type="button" onClick={() => scrollToSection('simulator')} className="gl-nav-link-btn">
-              <Zap size={16} className="text-cyan-400" />
-              <span>Live Simulator</span>
-            </button>
-            <button type="button" onClick={() => scrollToSection('architecture')} className="gl-nav-link-btn">
-              <Cpu size={16} className="text-purple-400" />
-              <span>System Architecture</span>
-            </button>
-            <button type="button" onClick={() => scrollToSection('specs')} className="gl-nav-link-btn">
-              <Sliders size={16} className="text-emerald-400" />
-              <span>Technical Specs</span>
-            </button>
-            <button type="button" onClick={() => scrollToSection('matrix')} className="gl-nav-link-btn">
-              <Binary size={16} className="text-blue-400" />
-              <span>Algorithm Matrix</span>
+          <nav className="lp-nav-links" aria-label="Overview sections">
+            <button
+              type="button"
+              onClick={() => scrollToSection('workbench')}
+              className="lp-nav-link"
+            >
+              Workspaces
             </button>
             <button
               type="button"
-              className="gl-btn-primary"
-              style={{ marginTop: '8px', width: '100%' }}
+              onClick={() => scrollToSection('engine')}
+              className="lp-nav-link"
+            >
+              Architecture
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('directory')}
+              className="lp-nav-link"
+            >
+              Directory
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('history')}
+              className="lp-nav-link"
+            >
+              Benchmarks
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('settings')}
+              className="lp-nav-link"
+            >
+              Settings
+            </button>
+          </nav>
+
+          <div className="lp-nav-actions">
+            <button
+              type="button"
+              className="lp-icon-btn"
+              onClick={handleToggleTheme}
+              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            >
+              {isDark ? (
+                <Sun size={16} aria-hidden="true" />
+              ) : (
+                <Moon size={16} aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="lp-btn lp-btn-primary lp-nav-cta"
               onClick={() => handleNavClick('sorting')}
             >
               <span>Launch Arena</span>
-              <ArrowRight size={15} />
+              <ArrowRight size={14} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              className="lp-icon-btn lp-mobile-menu-btn"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="lp-mobile-drawer"
+            >
+              {mobileMenuOpen ? (
+                <X size={18} aria-hidden="true" />
+              ) : (
+                <Menu size={18} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {mobileMenuOpen && (
+          <nav id="lp-mobile-drawer" className="lp-mobile-drawer" aria-label="Mobile navigation">
+            <button
+              type="button"
+              onClick={() => scrollToSection('workbench')}
+              className="lp-drawer-link"
+            >
+              <span>Interactive Workspaces</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('engine')}
+              className="lp-drawer-link"
+            >
+              <span>Architecture &amp; Specs</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('directory')}
+              className="lp-drawer-link"
+            >
+              <span>Algorithm Directory</span>
+            </button>
+            <div className="lp-drawer-divider" role="separator" />
+            <button
+              type="button"
+              onClick={() => handleNavClick('history')}
+              className="lp-drawer-link"
+            >
+              <span>Benchmarks</span>
+              <kbd>H</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('settings')}
+              className="lp-drawer-link"
+            >
+              <span>Settings</span>
+              <kbd>S</kbd>
+            </button>
+            <button
+              type="button"
+              className="lp-btn lp-btn-primary lp-drawer-cta"
+              onClick={() => handleNavClick('sorting')}
+            >
+              <span>Launch Sorting Arena</span>
+              <ArrowRight size={15} aria-hidden="true" />
             </button>
           </nav>
         )}
       </header>
 
-      {/* ── 2. High-Craft Hero Section ── */}
-      <section id="hero" className="gl-hero">
-        <h1 className="gl-hero-heading">
-          Race algorithms head-to-head.
-          <span className="gl-hero-glow-text">Zero bias. Microsecond telemetry.</span>
-        </h1>
+      <main className="lp-main">
+        {/* 1. Asymmetric Split Hero: Thesis + Workspace Matrix | Live Dual-Lane Canvas */}
+        <section id="lp-hero" className="lp-hero">
+          <div className="lp-hero-copy">
+            <h1 className="lp-hero-title">
+              Race algorithms side by side on identical inputs.
+            </h1>
 
-        <p className="gl-hero-subhead">
-          Benchmark sorting, pathfinding, and dynamic programming side-by-side on identical datasets with 60 FPS hardware canvas and synthesized Web Audio.
-        </p>
+            <p className="lp-hero-lead">
+              Deterministic multi-lane execution, per-step invariants, and microsecond timing
+              telemetry across sorting, search, pathfinding, dynamic programming, and balanced trees.
+            </p>
 
-        <div className="gl-hero-actions">
-          <button
-            type="button"
-            className="gl-btn-primary"
-            style={{ padding: '12px 26px', fontSize: '0.98rem' }}
-            onClick={() => handleNavClick('sorting')}
-          >
-            <BarChart3 size={18} />
-            <span>Launch Sorting Arena</span>
-            <ArrowRight size={16} />
-          </button>
+            <div className="lp-hero-actions">
+              <button
+                type="button"
+                className="lp-btn lp-btn-primary lp-btn-lg"
+                onClick={() => handleNavClick('sorting')}
+              >
+                <span>Launch Sorting Arena</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
 
-          <button
-            type="button"
-            className="gl-btn-secondary"
-            style={{ padding: '12px 26px', fontSize: '0.98rem' }}
-            onClick={() => scrollToSection('simulator')}
-          >
-            <Play size={16} />
-            <span>Interactive Simulator</span>
-          </button>
-        </div>
-
-        {/* Architectural Hotkeys Dock */}
-        <div className="gl-hero-dock">
-          <span className="gl-dock-label">Direct Arenas:</span>
-          <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('sorting')}>
-            <BarChart3 size={13} />
-            <kbd>1</kbd> <span>Sorting</span>
-          </button>
-          <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('searching')}>
-            <Binary size={13} />
-            <kbd>2</kbd> <span>Search</span>
-          </button>
-          <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('pathfinding')}>
-            <Compass size={13} />
-            <kbd>3</kbd> <span>Pathfinding</span>
-          </button>
-          <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('dp')}>
-            <Layers size={13} />
-            <kbd>4</kbd> <span>DP</span>
-          </button>
-          <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('trees')}>
-            <Cpu size={13} />
-            <kbd>5</kbd> <span>Trees</span>
-          </button>
-          <button type="button" className="gl-dock-chip" onClick={() => handleNavClick('quiz')}>
-            <Trophy size={13} />
-            <kbd>6</kbd> <span>AlgoGym</span>
-          </button>
-        </div>
-      </section>
-
-      {/* ── 4. Centerpiece Dual-Lane Canvas Terminal Frame ── */}
-      <section id="simulator" className="gl-simulator-section">
-        <div className="gl-console-frame">
-          <div className="gl-console-header">
-            <span className="gl-console-channel">BENCHMARK // 60 FPS</span>
-            <div className="gl-console-title">
-              <Activity size={14} />
-              <span>Dual-Lane Simulation Engine</span>
+              <button
+                type="button"
+                className="lp-btn lp-btn-secondary lp-btn-lg"
+                onClick={() => scrollToSection('workbench')}
+              >
+                <span>Explore Live Sandbox</span>
+              </button>
             </div>
-            <div className="gl-console-meta">
-              <span className="gl-telemetry-badge">
-                <Check size={12} /> Direct 2D Context
-              </span>
-              <span>Deterministic Seeds</span>
+
+            <div className="lp-jump-grid" aria-label="Direct arena shortcuts">
+              {ARENA_JUMP_ITEMS.map(({ page, label, hotkey, icon: Icon }) => (
+                <button
+                  key={page}
+                  type="button"
+                  className="lp-jump-cell"
+                  onClick={() => handleNavClick(page)}
+                >
+                  <span className="lp-jump-left">
+                    <Icon size={15} aria-hidden="true" />
+                    <span>{label}</span>
+                  </span>
+                  <kbd className="lp-kbd">{hotkey}</kbd>
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="gl-console-body">
-            <Suspense fallback={<div style={{ height: '340px', background: 'var(--gl-surface-elevated)', borderRadius: '8px' }} />}>
+          <div id="simulator" className="lp-hero-stage" aria-label="Live dual-lane simulator">
+            <Suspense
+              fallback={
+                <div className="lp-canvas-skeleton" aria-label="Loading live simulator…" />
+              }
+            >
               <HeroMiniCanvas />
             </Suspense>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── 5. Interactive Stacking Arenas ── */}
-      <section id="showcase" className="gl-showcase-section">
-        <div className="gl-section-heading-wrap">
-          <h2 className="gl-section-title">Test drive the arenas live</h2>
-          <p className="gl-section-desc">
-            Interact with the core simulation engines directly on this page before launching a full-scale competition.
-          </p>
-        </div>
+        {/* 2. Interactive Multi-Arena Sandbox */}
+        <section id="workbench" className="lp-section">
+          <div className="lp-section-head">
+            <h2 className="lp-section-title">Test drive the arenas live</h2>
 
-        {/* Arena Workbench Controls: Dynamic Tabs & View Mode */}
-        <div className="gl-tabs-controls-row">
-          <div className="gl-stack-tabs-bar" role="tablist">
-            <button
-              type="button"
-              className={`gl-stack-tab-btn ${activeTab === 'sorting' ? 'active tab-sorting' : ''}`}
-              onClick={() => handleTabClick('sorting', 'card-sorting')}
-            >
-              <span className="gl-tab-icon-wrap">
-                <BarChart3 size={15} />
-              </span>
-              <span>Sorting Arena</span>
-            </button>
-            <button
-              type="button"
-              className={`gl-stack-tab-btn ${activeTab === 'pathfinding' ? 'active tab-pathfinding' : ''}`}
-              onClick={() => handleTabClick('pathfinding', 'card-pathfinding')}
-            >
-              <span className="gl-tab-icon-wrap">
-                <Compass size={15} />
-              </span>
-              <span>Pathfinding Grid</span>
-            </button>
-            <button
-              type="button"
-              className={`gl-stack-tab-btn ${activeTab === 'dp' ? 'active tab-dp' : ''}`}
-              onClick={() => handleTabClick('dp', 'card-dp')}
-            >
-              <span className="gl-tab-icon-wrap">
-                <Layers size={15} />
-              </span>
-              <span>DP Matrix</span>
-            </button>
-            <button
-              type="button"
-              className={`gl-stack-tab-btn ${activeTab === 'quiz' ? 'active tab-quiz' : ''}`}
-              onClick={() => handleTabClick('quiz', 'card-quiz')}
-            >
-              <span className="gl-tab-icon-wrap">
-                <Trophy size={15} />
-              </span>
-              <span>Complexity Drills</span>
-            </button>
+            <div className="lp-workbench-toolbar">
+              <div className="lp-tab-strip" role="tablist" aria-label="Workspace previews">
+                {WORKBENCH_TABS.map(({ key, label, icon: Icon }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === 'tabbed' ? activeTab === key : undefined}
+                    className={`lp-tab-btn ${activeTab === key ? 'is-active' : ''}`}
+                    onClick={() => handleTabClick(key, `card-${key}`)}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="lp-mode-switch" role="group" aria-label="Preview layout">
+                <button
+                  type="button"
+                  className={`lp-mode-btn ${viewMode === 'tabbed' ? 'is-active' : ''}`}
+                  aria-pressed={viewMode === 'tabbed'}
+                  onClick={() => setViewMode('tabbed')}
+                >
+                  Tabbed
+                </button>
+                <button
+                  type="button"
+                  className={`lp-mode-btn ${viewMode === 'all' ? 'is-active' : ''}`}
+                  aria-pressed={viewMode === 'all'}
+                  onClick={() => setViewMode('all')}
+                >
+                  View All
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="gl-view-mode-pill">
-            <button
-              type="button"
-              className={`gl-view-mode-btn ${viewMode === 'tabbed' ? 'active' : ''}`}
-              onClick={() => setViewMode('tabbed')}
-            >
-              Tabbed
-            </button>
-            <button
-              type="button"
-              className={`gl-view-mode-btn ${viewMode === 'all' ? 'active' : ''}`}
-              onClick={() => setViewMode('all')}
-            >
-              View All
-            </button>
-          </div>
-        </div>
-
-        <ul className="gl-stacking-list">
-          {/* Card 1: Sorting */}
-          <li id="card-sorting" className="gl-stacking-card" style={{ display: viewMode === 'all' || activeTab === 'sorting' ? 'grid' : 'none' }}>
-            <div className="gl-workbench-info">
-              <div>
-                <div className="gl-icon-hub hub-orange">
-                  <BarChart3 size={26} />
-                </div>
-                <span className="gl-card-kicker">Sorting Benchmark</span>
-                <h3 className="gl-card-title">Deterministic Multi-Lane Sorting</h3>
-                <p className="gl-card-desc">
-                  Run QuickSort, MergeSort, and HeapSort simultaneously on identical seeds. Observe active comparisons, pivot partitioning, and sorted sub-arrays in real time.
-                </p>
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  className="gl-btn-primary"
-                  onClick={() => handleNavClick('sorting')}
-                >
-                  <span>Launch Sorting Arena</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-            </div>
-
-            <div className="gl-workbench-sim">
-              <div className="gl-sim-widget">
-                <div className="gl-widget-header">
-                  <span className="gl-widget-tag">
-                    <BarChart3 size={14} />
-                    <span>Bubble Sort Stepper</span>
-                  </span>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <button
-                      type="button"
-                      className={`gl-widget-btn ${isAutoSorting ? 'active-run' : ''}`}
-                      onClick={() => setIsAutoSorting(!isAutoSorting)}
-                      title={isAutoSorting ? 'Pause Auto Sort' : 'Auto Run Sorting'}
-                    >
-                      {isAutoSorting ? <Pause size={12} /> : <Play size={12} />}
-                      <span>{isAutoSorting ? 'Pause' : 'Auto Run'}</span>
-                    </button>
-                    <button type="button" className="gl-widget-btn" onClick={stepSort} title="Execute one step">
-                      <Play size={12} /> <span>Step</span>
-                    </button>
-                    <button type="button" className="gl-widget-btn" onClick={shuffleSort} title="Shuffle array">
-                      <RotateCcw size={12} /> <span>Shuffle</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="gl-sort-bars-area">
-                  {sortBars.map((val, idx) => {
-                    const isComp = comparingIdxs.includes(idx);
-                    const isSwap = swappingIdxs.includes(idx);
-                    const isSorted = sortedIdxs.includes(idx);
-                    return (
-                      <div
-                        key={idx}
-                        className={`gl-sort-bar-col ${isComp ? 'comparing' : ''} ${isSwap ? 'swapping' : ''} ${isSorted ? 'sorted' : ''}`}
-                        style={{ height: `${(val / 100) * 100}%` }}
-                      />
-                    );
-                  })}
-                </div>
-
-                <div className="gl-widget-telemetry-row">
-                  <span>Comps: <strong>{sortComps}</strong></span>
-                  <span>Swaps: <strong>{sortSwaps}</strong></span>
-                  <span style={{ color: sortMachine.isSorted ? '#10b981' : '#38bdf8' }}>
-                    {sortMachine.isSorted ? '✓ Fully Sorted' : isAutoSorting ? '⚡ Running...' : 'Click "Auto Run"'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {viewMode === 'tabbed' && (
-              <div className="gl-workbench-footer-nav">
-                <button type="button" className="gl-workbench-nav-btn" onClick={handlePrevArena}>
-                  <ChevronLeft size={15} />
-                  <span>Prev<span className="gl-btn-subtext">: Complexity Drills</span></span>
-                </button>
-                <div className="gl-workbench-nav-dots">
-                  {ARENAS_LIST.map((a) => (
-                    <button
-                      key={a.key}
-                      type="button"
-                      className={`gl-workbench-nav-dot ${activeTab === a.key ? 'active' : ''}`}
-                      onClick={() => setActiveTab(a.key)}
-                      title={`Go to ${a.label}`}
-                    />
-                  ))}
-                </div>
-                <button type="button" className="gl-workbench-nav-btn" onClick={handleNextArena}>
-                  <span>Next<span className="gl-btn-subtext">: Pathfinding Grid</span></span>
-                  <ChevronRight size={15} />
-                </button>
-              </div>
-            )}
-          </li>
-
-          {/* Card 2: Pathfinding */}
-          <li id="card-pathfinding" className="gl-stacking-card" style={{ display: viewMode === 'all' || activeTab === 'pathfinding' ? 'grid' : 'none' }}>
-            <div className="gl-workbench-info">
-              <div>
-                <div className="gl-icon-hub hub-cyan">
-                  <Compass size={26} />
-                </div>
-                <span className="gl-card-kicker">Graph & Pathfinding</span>
-                <h3 className="gl-card-title">Heuristic 2D Pathfinding</h3>
-                <p className="gl-card-desc">
-                  Draw obstacle barriers directly on the grid and watch BFS and A* compute shortest routes with instantaneous frontier exploration.
-                </p>
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  className="gl-btn-primary"
-                  onClick={() => handleNavClick('pathfinding')}
-                >
-                  <span>Launch Pathfinding Arena</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-            </div>
-
-            <div className="gl-workbench-sim">
-              <div className="gl-sim-widget">
-                <div className="gl-widget-header">
-                  <span className="gl-widget-tag" style={{ color: '#06b6d4' }}>
-                    <Compass size={14} />
-                    <span>Dynamic Obstacle Grid (7×7)</span>
-                  </span>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <button type="button" className="gl-widget-btn" onClick={randomizeMaze}>
-                      <span>Maze</span>
-                    </button>
-                    <button type="button" className="gl-widget-btn" onClick={clearMaze}>
-                      <span>Clear</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="gl-grid-canvas">
-                  {gridWalls.map((isWall, idx) => {
-                    const isStart = idx === 0;
-                    const isTarget = idx === 48;
-                    const isPath = computedPath.includes(idx) && !isStart && !isTarget;
-                    return (
-                      <div
-                        key={idx}
-                        className={`gl-grid-tile ${isStart ? 'tile-start' : ''} ${isTarget ? 'tile-target' : ''} ${isWall ? 'tile-wall' : ''} ${isPath ? 'tile-path' : ''}`}
-                        onClick={() => toggleGridWall(idx)}
-                      />
-                    );
-                  })}
-                </div>
-
-                <div className="gl-widget-telemetry-row">
-                  <span>Visited: <strong>{visitedCount}</strong></span>
-                  <span>Path: <strong>{computedPath.length ? `${computedPath.length - 1} steps` : 'Blocked'}</strong></span>
-                  <span style={{ color: computedPath.length ? '#10b981' : '#ef4444' }}>
-                    {computedPath.length ? '✓ Route Solved' : '⚠️ Route Blocked'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {viewMode === 'tabbed' && (
-              <div className="gl-workbench-footer-nav">
-                <button type="button" className="gl-workbench-nav-btn" onClick={handlePrevArena}>
-                  <ChevronLeft size={15} />
-                  <span>Prev<span className="gl-btn-subtext">: Sorting Arena</span></span>
-                </button>
-                <div className="gl-workbench-nav-dots">
-                  {ARENAS_LIST.map((a) => (
-                    <button
-                      key={a.key}
-                      type="button"
-                      className={`gl-workbench-nav-dot ${activeTab === a.key ? 'active' : ''}`}
-                      onClick={() => setActiveTab(a.key)}
-                      title={`Go to ${a.label}`}
-                    />
-                  ))}
-                </div>
-                <button type="button" className="gl-workbench-nav-btn" onClick={handleNextArena}>
-                  <span>Next<span className="gl-btn-subtext">: DP Matrix</span></span>
-                  <ChevronRight size={15} />
-                </button>
-              </div>
-            )}
-          </li>
-
-          {/* Card 3: DP Matrix */}
-          <li id="card-dp" className="gl-stacking-card" style={{ display: viewMode === 'all' || activeTab === 'dp' ? 'grid' : 'none' }}>
-            <div className="gl-workbench-info">
-              <div>
-                <div className="gl-icon-hub hub-purple">
-                  <Layers size={26} />
-                </div>
-                <span className="gl-card-kicker">Dynamic Programming</span>
-                <h3 className="gl-card-title">Optimal Substructure Recurrence</h3>
-                <p className="gl-card-desc">
-                  Trace exact top and diagonal parent lookups cell-by-cell in 0/1 Knapsack, Coin Change, and Longest Common Subsequence.
-                </p>
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  className="gl-btn-primary"
-                  onClick={() => handleNavClick('dp')}
-                >
-                  <span>Launch DP Arena</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-            </div>
-
-            <div className="gl-workbench-sim">
-              <div className="gl-sim-widget">
-                <div className="gl-widget-header">
-                  <span className="gl-widget-tag" style={{ color: '#c084fc' }}>
-                    <Layers size={14} />
-                    <span>0/1 Knapsack Recurrence Table</span>
-                  </span>
-                </div>
-
-                <div className="gl-dp-table-wrap">
-                  <table className="gl-dp-mini-grid">
-                    <thead>
-                      <tr>
-                        <th>Item \ W</th>
-                        {[0, 1, 2, 3, 4, 5].map(w => (
-                          <th key={w}>w={w}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dpTable.map((row, r) => (
-                        <tr key={r}>
-                          <td style={{ fontWeight: 600, color: '#94a3b8' }}>
-                            {r === 0 ? '∅' : `i=${r} ($${dpValues[r]})`}
-                          </td>
-                          {row.map((val, c) => {
-                            const isCurrent = activeDpCell.r === r && activeDpCell.c === c;
-                            const isParentTop = activeDpCell.r > 0 && r === activeDpCell.r - 1 && c === activeDpCell.c;
-                            const wt = dpWeights[activeDpCell.r];
-                            const isParentDiag = activeDpCell.r > 0 && activeDpCell.c >= wt && r === activeDpCell.r - 1 && c === activeDpCell.c - wt;
-                            const isDep = isParentTop || isParentDiag;
-
-                            return (
-                              <td
-                                key={c}
-                                className={isCurrent ? 'gl-dp-cell-active' : isDep ? 'gl-dp-cell-dep' : ''}
-                                onClick={() => setActiveDpCell({ r, c })}
-                                onMouseEnter={() => setActiveDpCell({ r, c })}
-                                style={{ cursor: 'pointer' }}
-                              >
-                                {val}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="gl-dp-formula-pill">
-                  {activeDpCell.r === 0 ? (
-                    <span>dp[0][{activeDpCell.c}] = 0 (Base Case: No items)</span>
-                  ) : activeDpCell.c < dpWeights[activeDpCell.r] ? (
-                    <span>
-                      w={activeDpCell.c} &lt; wt={dpWeights[activeDpCell.r]} ⇒ Cannot take item: dp[{activeDpCell.r}][{activeDpCell.c}] = <strong>{dpTable[activeDpCell.r][activeDpCell.c]}</strong>
-                    </span>
-                  ) : (
-                    <span>
-                      dp[{activeDpCell.r}][{activeDpCell.c}] = max(
-                      <span style={{ color: '#c084fc' }}>dp[{activeDpCell.r - 1}][{activeDpCell.c}]</span>, 
-                      <span style={{ color: '#fbbf24' }}>dp[{activeDpCell.r - 1}][{activeDpCell.c - dpWeights[activeDpCell.r]}]+{dpValues[activeDpCell.r]}</span>
-                      ) = <strong>{dpTable[activeDpCell.r][activeDpCell.c]}</strong>
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {viewMode === 'tabbed' && (
-              <div className="gl-workbench-footer-nav">
-                <button type="button" className="gl-workbench-nav-btn" onClick={handlePrevArena}>
-                  <ChevronLeft size={15} />
-                  <span>Prev<span className="gl-btn-subtext">: Pathfinding Grid</span></span>
-                </button>
-                <div className="gl-workbench-nav-dots">
-                  {ARENAS_LIST.map((a) => (
-                    <button
-                      key={a.key}
-                      type="button"
-                      className={`gl-workbench-nav-dot ${activeTab === a.key ? 'active' : ''}`}
-                      onClick={() => setActiveTab(a.key)}
-                      title={`Go to ${a.label}`}
-                    />
-                  ))}
-                </div>
-                <button type="button" className="gl-workbench-nav-btn" onClick={handleNextArena}>
-                  <span>Next<span className="gl-btn-subtext">: Complexity Drills</span></span>
-                  <ChevronRight size={15} />
-                </button>
-              </div>
-            )}
-          </li>
-
-          {/* Card 4: AlgoGym */}
-          <li id="card-quiz" className="gl-stacking-card" style={{ display: viewMode === 'all' || activeTab === 'quiz' ? 'grid' : 'none' }}>
-            <div className="gl-workbench-info">
-              <div>
-                <div className="gl-icon-hub hub-emerald">
-                  <Trophy size={26} />
-                </div>
-                <span className="gl-card-kicker">Complexity Drills</span>
-                <h3 className="gl-card-title">Big-O Complexity Intuition</h3>
-                <p className="gl-card-desc">
-                  Sharpen runtime intuition and edge-case handling with interactive LeetCode and competitive programming challenges.
-                </p>
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  className="gl-btn-primary"
-                  onClick={() => handleNavClick('quiz')}
-                >
-                  <span>Enter AlgoGym</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-            </div>
-
-            <div className="gl-workbench-sim">
-              <div className="gl-sim-widget">
-                <div className="gl-widget-header">
-                  <span className="gl-widget-tag" style={{ color: '#10b981' }}>
-                    <Trophy size={14} />
-                    <span>Question {currentQuizIdx + 1} of {SAMPLE_QUIZ_QUESTIONS.length}</span>
-                  </span>
-                  <span style={{ fontSize: '0.74rem', color: '#10b981', fontWeight: 700 }}>Score: {quizScore}</span>
-                </div>
-
-                <p className="gl-quiz-question">{currentQuiz.question}</p>
-
-                <div className="gl-quiz-options">
-                  {currentQuiz.options.map((opt, optIdx) => {
-                    const isSelected = selectedQuizOption === optIdx;
-                    const isCorrect = selectedQuizOption !== null && optIdx === currentQuiz.correct;
-                    const isWrong = isSelected && optIdx !== currentQuiz.correct;
-
-                    return (
-                      <div
-                        key={optIdx}
-                        className={`gl-quiz-opt ${isCorrect ? 'correct' : ''} ${isWrong ? 'incorrect' : ''}`}
-                        onClick={() => handleSelectQuizOption(optIdx)}
-                      >
-                        <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{String.fromCharCode(65 + optIdx)}.</span>
-                        <span>{opt}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {selectedQuizOption !== null && (
+          <ul className="lp-workbench-list">
+            {/* Panel 1: Sorting Stepper */}
+            {(viewMode === 'all' || activeTab === 'sorting') && (
+              <li id="card-sorting" className="lp-workbench-card">
+                <div className="lp-workbench-info">
                   <div>
-                    <p className="gl-quiz-feedback">
-                      <strong>{selectedQuizOption === currentQuiz.correct ? '✓ Correct! ' : '✗ Incorrect. '}</strong>
-                      {currentQuiz.explanation}
+                    <h3 className="lp-card-title">Deterministic Multi-Lane Sorting</h3>
+                    <p className="lp-card-desc">
+                      Run up to six comparison and bucket sorts on identical array distributions.
+                      Inspect active element compares, pivot partitioning, and microsecond timing plots.
                     </p>
-                    <button
-                      type="button"
-                      className="gl-widget-btn"
-                      style={{ marginTop: '8px' }}
-                      onClick={nextQuizQuestion}
-                    >
-                      <span>Next Question →</span>
-                    </button>
                   </div>
-                )}
-              </div>
-            </div>
-
-            {viewMode === 'tabbed' && (
-              <div className="gl-workbench-footer-nav">
-                <button type="button" className="gl-workbench-nav-btn" onClick={handlePrevArena}>
-                  <ChevronLeft size={15} />
-                  <span>Prev<span className="gl-btn-subtext">: DP Matrix</span></span>
-                </button>
-                <div className="gl-workbench-nav-dots">
-                  {ARENAS_LIST.map((a) => (
-                    <button
-                      key={a.key}
-                      type="button"
-                      className={`gl-workbench-nav-dot ${activeTab === a.key ? 'active' : ''}`}
-                      onClick={() => setActiveTab(a.key)}
-                      title={`Go to ${a.label}`}
-                    />
-                  ))}
+                  <button
+                    type="button"
+                    className="lp-btn lp-btn-primary"
+                    onClick={() => handleNavClick('sorting')}
+                  >
+                    <span>Open Sorting Arena</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
                 </div>
-                <button type="button" className="gl-workbench-nav-btn" onClick={handleNextArena}>
-                  <span>Next<span className="gl-btn-subtext">: Sorting Arena</span></span>
-                  <ChevronRight size={15} />
-                </button>
-              </div>
+
+                <div className="lp-workbench-sim">
+                  <div className="lp-sim-widget">
+                    <div className="lp-widget-header">
+                      <span className="lp-widget-title">
+                        <BarChart3 size={14} aria-hidden="true" />
+                        <span>Bubble Sort Stepper</span>
+                      </span>
+                      <div className="lp-widget-actions">
+                        <button
+                          type="button"
+                          className={`lp-widget-btn ${isAutoSorting ? 'is-running' : ''}`}
+                          onClick={() => setIsAutoSorting((prev) => !prev)}
+                        >
+                          {isAutoSorting ? (
+                            <Pause size={12} aria-hidden="true" />
+                          ) : (
+                            <Play size={12} aria-hidden="true" />
+                          )}
+                          <span>{isAutoSorting ? 'Pause' : 'Auto Run'}</span>
+                        </button>
+                        <button type="button" className="lp-widget-btn" onClick={stepSort}>
+                          <Play size={12} aria-hidden="true" />
+                          <span>Step</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="lp-widget-btn"
+                          onClick={shuffleSort}
+                          aria-label="Shuffle sorting bars"
+                        >
+                          <RotateCcw size={12} aria-hidden="true" />
+                          <span>Shuffle</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="lp-sort-bars" aria-label="Sorting visualization bars">
+                      {sortBars.map((val, idx) => {
+                        const isComp = comparingIdxs.includes(idx);
+                        const isSwap = swappingIdxs.includes(idx);
+                        const isSorted = sortedIdxs.includes(idx);
+                        return (
+                          <div
+                            key={idx}
+                            className={`lp-sort-bar ${isComp ? 'is-comparing' : ''} ${isSwap ? 'is-swapping' : ''} ${isSorted ? 'is-sorted' : ''}`}
+                            style={{ height: `${val}%` }}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <div className="lp-widget-footer" aria-live="polite">
+                      <span>
+                        Comparisons: <strong>{sortComps}</strong>
+                      </span>
+                      <span>
+                        Swaps: <strong>{sortSwaps}</strong>
+                      </span>
+                      <span className={`lp-status-text ${sortMachine.isSorted ? 'is-ok' : ''}`}>
+                        {sortMachine.isSorted ? (
+                          <>
+                            <Check size={13} aria-hidden="true" /> Sorted
+                          </>
+                        ) : isAutoSorting ? (
+                          'Stepping…'
+                        ) : (
+                          'Ready to step'
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </li>
             )}
-          </li>
-        </ul>
-      </section>
 
-      {/* ── 6. System Architecture ── */}
-      <section id="architecture" className="gl-architecture-section">
-        <div className="gl-section-heading-wrap">
-          <h2 className="gl-section-title">Engineered for computational precision</h2>
-          <p className="gl-section-desc">
-            Direct bitmap execution and deterministic random generation eliminate browser lag and benchmark bias.
-          </p>
-        </div>
+            {/* Panel 2: Pathfinding Grid */}
+            {(viewMode === 'all' || activeTab === 'pathfinding') && (
+              <li id="card-pathfinding" className="lp-workbench-card">
+                <div className="lp-workbench-info">
+                  <div>
+                    <h3 className="lp-card-title">Heuristic 2D Pathfinding</h3>
+                    <p className="lp-card-desc">
+                      Toggle obstacle walls directly on the grid below to see BFS recompute the
+                      shortest path instantly. Full arenas add Dijkstra, A*, Bellman-Ford, and terrain costs.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="lp-btn lp-btn-primary"
+                    onClick={() => handleNavClick('pathfinding')}
+                  >
+                    <span>Open Pathfinding Arena</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
 
-        <div className="gl-arch-grid">
-          <div className="gl-arch-card">
-            <div className="gl-arch-header-row">
-              <div className="gl-arch-icon gl-arch-icon-cyan">
-                <Gauge size={18} />
-              </div>
-              <h3 className="gl-arch-title">Hardware 60 FPS Canvas</h3>
-            </div>
-            <p className="gl-arch-desc">
-              Direct bitmap rendering avoids DOM reflows and layout recalculations during high-frequency array swaps.
-            </p>
+                <div className="lp-workbench-sim">
+                  <div className="lp-sim-widget">
+                    <div className="lp-widget-header">
+                      <span className="lp-widget-title">
+                        <Compass size={14} aria-hidden="true" />
+                        <span>Obstacle Grid (7×7)</span>
+                      </span>
+                      <div className="lp-widget-actions">
+                        <button type="button" className="lp-widget-btn" onClick={randomizeMaze}>
+                          <span>Maze</span>
+                        </button>
+                        <button type="button" className="lp-widget-btn" onClick={clearMaze}>
+                          <span>Clear</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="lp-grid-canvas" role="group" aria-label="7 by 7 pathfinding grid">
+                      {gridWalls.map((isWall, idx) => {
+                        const isStart = idx === 0;
+                        const isTarget = idx === 48;
+                        const isPath = computedPath.includes(idx) && !isStart && !isTarget;
+                        const row = Math.floor(idx / 7) + 1;
+                        const col = (idx % 7) + 1;
+                        const stateLabel = isStart
+                          ? 'Start cell'
+                          : isTarget
+                            ? 'Target cell'
+                            : isWall
+                              ? 'Wall'
+                              : isPath
+                                ? 'Path'
+                                : 'Open';
+
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            disabled={isStart || isTarget}
+                            className={`lp-grid-tile ${isStart ? 'is-start' : ''} ${isTarget ? 'is-target' : ''} ${isWall ? 'is-wall' : ''} ${isPath ? 'is-path' : ''}`}
+                            onClick={() => toggleGridWall(idx)}
+                            aria-label={`Row ${row}, Column ${col}: ${stateLabel}`}
+                            aria-pressed={isStart || isTarget ? undefined : isWall}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <div className="lp-widget-footer" aria-live="polite">
+                      <span>
+                        Visited: <strong>{visitedCount}</strong>
+                      </span>
+                      <span>
+                        Path:{' '}
+                        <strong>
+                          {computedPath.length ? `${computedPath.length - 1} steps` : 'Blocked'}
+                        </strong>
+                      </span>
+                      <span
+                        className={`lp-status-text ${computedPath.length ? 'is-ok' : 'is-err'}`}
+                      >
+                        {computedPath.length ? (
+                          <>
+                            <Check size={13} aria-hidden="true" /> Route solved
+                          </>
+                        ) : (
+                          <>
+                            <AlertTriangle size={13} aria-hidden="true" /> Blocked
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            )}
+
+            {/* Panel 3: DP Matrix */}
+            {(viewMode === 'all' || activeTab === 'dp') && (
+              <li id="card-dp" className="lp-workbench-card">
+                <div className="lp-workbench-info">
+                  <div>
+                    <h3 className="lp-card-title">Optimal Substructure Recurrence</h3>
+                    <p className="lp-card-desc">
+                      Select any state cell in the 0/1 Knapsack matrix to inspect its top and
+                      diagonal source transitions before reconstructing the optimal item selection.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="lp-btn lp-btn-primary"
+                    onClick={() => handleNavClick('dp')}
+                  >
+                    <span>Open DP Arena</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="lp-workbench-sim">
+                  <div className="lp-sim-widget">
+                    <div className="lp-widget-header">
+                      <span className="lp-widget-title">
+                        <Layers size={14} aria-hidden="true" />
+                        <span>0/1 Knapsack Recurrence Table</span>
+                      </span>
+                    </div>
+
+                    <div className="lp-dp-table-wrap">
+                      <table className="lp-dp-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Item / W</th>
+                            {[0, 1, 2, 3, 4, 5].map((w) => (
+                              <th key={w} scope="col">
+                                w={w}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {DP_TABLE.map((row, r) => (
+                            <tr key={r}>
+                              <th scope="row" className="lp-dp-row-label">
+                                {r === 0 ? 'Ø' : `i=${r} ($${DP_VALUES[r]})`}
+                              </th>
+                              {row.map((val, c) => {
+                                const isCurrent = activeDpCell.r === r && activeDpCell.c === c;
+                                const isParentTop =
+                                  activeDpCell.r > 0 &&
+                                  r === activeDpCell.r - 1 &&
+                                  c === activeDpCell.c;
+                                const wt = DP_WEIGHTS[activeDpCell.r];
+                                const isParentDiag =
+                                  activeDpCell.r > 0 &&
+                                  activeDpCell.c >= wt &&
+                                  r === activeDpCell.r - 1 &&
+                                  c === activeDpCell.c - wt;
+                                const isDep = isParentTop || isParentDiag;
+
+                                return (
+                                  <td key={c}>
+                                    <button
+                                      type="button"
+                                      className={`lp-dp-cell-btn ${isCurrent ? 'is-active' : isDep ? 'is-dep' : ''}`}
+                                      onClick={() => setActiveDpCell({ r, c })}
+                                      aria-label={`Item ${r}, capacity ${c}, value ${val}`}
+                                      aria-pressed={isCurrent}
+                                    >
+                                      {val}
+                                    </button>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="lp-dp-formula" aria-live="polite">
+                      {activeDpCell.r === 0 ? (
+                        <span>dp[0][{activeDpCell.c}] = 0 (Base case: 0 items)</span>
+                      ) : activeDpCell.c < DP_WEIGHTS[activeDpCell.r] ? (
+                        <span>
+                          w={activeDpCell.c} &lt; wt={DP_WEIGHTS[activeDpCell.r]} → inherit top:{' '}
+                          <strong>{DP_TABLE[activeDpCell.r][activeDpCell.c]}</strong>
+                        </span>
+                      ) : (
+                        <span>
+                          dp[{activeDpCell.r}][{activeDpCell.c}] = max(dp[
+                          {activeDpCell.r - 1}][{activeDpCell.c}], dp[{activeDpCell.r - 1}][
+                          {activeDpCell.c - DP_WEIGHTS[activeDpCell.r]}] +{' '}
+                          {DP_VALUES[activeDpCell.r]}) ={' '}
+                          <strong>{DP_TABLE[activeDpCell.r][activeDpCell.c]}</strong>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </li>
+            )}
+
+            {/* Panel 4: Complexity Drills */}
+            {(viewMode === 'all' || activeTab === 'quiz') && (
+              <li id="card-quiz" className="lp-workbench-card">
+                <div className="lp-workbench-info">
+                  <div>
+                    <h3 className="lp-card-title">Algorithmic Intuition Drills</h3>
+                    <p className="lp-card-desc">
+                      Predict winners on adversarial inputs, diagnose broken implementations in Spot
+                      the Bug, and track Elo ratings across daily interview challenges.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="lp-btn lp-btn-primary"
+                    onClick={() => handleNavClick('quiz')}
+                  >
+                    <span>Enter AlgoGym</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="lp-workbench-sim">
+                  <div className="lp-sim-widget">
+                    <div className="lp-widget-header">
+                      <span className="lp-widget-title">
+                        <Trophy size={14} aria-hidden="true" />
+                        <span>
+                          Prompt {currentQuizIdx + 1} of {SAMPLE_QUIZ_QUESTIONS.length}
+                        </span>
+                      </span>
+                      <span className="lp-score-pill">Score {quizScore}</span>
+                    </div>
+
+                    <p className="lp-quiz-question">{currentQuiz.question}</p>
+
+                    <div className="lp-quiz-options">
+                      {currentQuiz.options.map((opt, optIdx) => {
+                        const isSelected = selectedQuizOption === optIdx;
+                        const isCorrect =
+                          selectedQuizOption !== null && optIdx === currentQuiz.correct;
+                        const isWrong = isSelected && optIdx !== currentQuiz.correct;
+
+                        return (
+                          <button
+                            key={optIdx}
+                            type="button"
+                            disabled={selectedQuizOption !== null}
+                            className={`lp-quiz-option ${isCorrect ? 'is-correct' : ''} ${isWrong ? 'is-wrong' : ''}`}
+                            onClick={() => handleSelectQuizOption(optIdx)}
+                          >
+                            <span className="lp-quiz-letter">
+                              {String.fromCharCode(65 + optIdx)}.
+                            </span>
+                            <span>{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {selectedQuizOption !== null && (
+                      <div className="lp-quiz-feedback" aria-live="polite">
+                        <p>
+                          <strong>
+                            {selectedQuizOption === currentQuiz.correct
+                              ? 'Correct. '
+                              : 'Incorrect. '}
+                          </strong>
+                          {currentQuiz.explanation}
+                        </p>
+                        <button
+                          type="button"
+                          className="lp-widget-btn"
+                          onClick={nextQuizQuestion}
+                        >
+                          <span>Next Prompt</span>
+                          <ArrowRight size={12} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </li>
+            )}
+          </ul>
+        </section>
+
+        {/* 3. Asymmetric Engineering Specification & Comparison */}
+        <section id="engine" className="lp-section">
+          <div className="lp-section-head">
+            <h2 className="lp-section-title">Engineered for computational parity</h2>
           </div>
 
-          <div className="gl-arch-card">
-            <div className="gl-arch-header-row">
-              <div className="gl-arch-icon gl-arch-icon-orange">
-                <Shuffle size={18} />
-              </div>
-              <h3 className="gl-arch-title">Deterministic PRNG Seeds</h3>
+          <div className="lp-engine-split">
+            <ul className="lp-spec-ledger">
+              {ENGINE_SPEC_ITEMS.map(({ title, detail, icon: Icon }) => (
+                <li key={title} className="lp-spec-ledger-row">
+                  <span className="lp-spec-icon" aria-hidden="true">
+                    <Icon size={17} />
+                  </span>
+                  <div className="lp-spec-body">
+                    <h3>{title}</h3>
+                    <p>{detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="lp-compare-wrap">
+              <table className="lp-compare-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Dimension</th>
+                    <th scope="col">Isolated Toys</th>
+                    <th scope="col">AlgoRace Workbench</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON_ROWS.map((row) => (
+                    <tr key={row.dimension}>
+                      <th scope="row">{row.dimension}</th>
+                      <td className="lp-compare-muted">{row.isolated}</td>
+                      <td className="lp-compare-strong">
+                        <Check size={14} aria-hidden="true" />
+                        <span>{row.algorace}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <p className="gl-arch-desc">
-              Every multi-lane race generates identical pseudo-random sequences across lanes to ensure mathematical parity.
-            </p>
+          </div>
+        </section>
+
+        {/* 4. Searchable Asymptotic Complexity Directory */}
+        <section id="directory" className="lp-section">
+          <div className="lp-section-head">
+            <h2 className="lp-section-title">Algorithm Directory</h2>
           </div>
 
-          <div className="gl-arch-card">
-            <div className="gl-arch-header-row">
-              <div className="gl-arch-icon gl-arch-icon-purple">
-                <AudioWaveform size={18} />
-              </div>
-              <h3 className="gl-arch-title">Web Audio Polyphony</h3>
-            </div>
-            <p className="gl-arch-desc">
-              Logarithmic frequency synthesis maps array element values to distinct acoustic pitches for sensory inspection.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ── 7. Technical Specification Table ── */}
-      <section id="specs" className="gl-spec-section">
-        <div className="gl-section-heading-wrap">
-          <h2 className="gl-section-title">Conventional Visualizers vs AlgoRace</h2>
-          <p className="gl-section-desc">
-            A direct architectural comparison between single-threaded browser toys and a scientific benchmarking engine.
-          </p>
-        </div>
-
-        <div className="gl-spec-table-container">
-          <table className="gl-spec-table">
-            <thead>
-              <tr>
-                <th>Benchmark Dimension</th>
-                <th>Conventional Visualizers</th>
-                <th>AlgoRace Platform</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="gl-spec-metric-name">
-                  <Activity size={16} />
-                  <span>Execution Model</span>
-                </td>
-                <td className="gl-spec-legacy-val">Single algorithm in isolation</td>
-                <td className="gl-spec-algorace-val">
-                  <Check size={15} />
-                  <span>Concurrent multi-lane race</span>
-                </td>
-              </tr>
-              <tr>
-                <td className="gl-spec-metric-name">
-                  <ShieldCheck size={16} />
-                  <span>Dataset Parity</span>
-                </td>
-                <td className="gl-spec-legacy-val">Unpaired random arrays (biased)</td>
-                <td className="gl-spec-algorace-val">
-                  <Check size={15} />
-                  <span>Deterministic seed preservation</span>
-                </td>
-              </tr>
-              <tr>
-                <td className="gl-spec-metric-name">
-                  <Cpu size={16} />
-                  <span>Rendering Pipeline</span>
-                </td>
-                <td className="gl-spec-legacy-val">DOM elements (reflow stutter)</td>
-                <td className="gl-spec-algorace-val">
-                  <Check size={15} />
-                  <span>Hardware 60 FPS HTML5 Canvas</span>
-                </td>
-              </tr>
-              <tr>
-                <td className="gl-spec-metric-name">
-                  <Sliders size={16} />
-                  <span>Timeline Control</span>
-                </td>
-                <td className="gl-spec-legacy-val">Play / Pause only</td>
-                <td className="gl-spec-algorace-val">
-                  <Check size={15} />
-                  <span>Frame-accurate scrubbing seek bar</span>
-                </td>
-              </tr>
-              <tr>
-                <td className="gl-spec-metric-name">
-                  <Volume2 size={16} />
-                  <span>Acoustic Feedback</span>
-                </td>
-                <td className="gl-spec-legacy-val">Mute / None</td>
-                <td className="gl-spec-algorace-val">
-                  <Check size={15} />
-                  <span>Synthesized Web Audio polyphony</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* ── 8. Comprehensive Algorithm Matrix ── */}
-      <section id="matrix" style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px 70px' }}>
-        <div className="gl-section-heading-wrap">
-          <h2 className="gl-section-title">Asymptotic Complexity Directory</h2>
-          <p className="gl-section-desc">
-            Search, filter, and inspect Big-O bounds across all implemented algorithms.
-          </p>
-        </div>
-
-        <div style={{ marginTop: '24px' }}>
-          <Suspense fallback={<div style={{ height: '320px', background: 'var(--gl-surface)', borderRadius: '10px' }} />}>
-            <AlgorithmMatrix onNavigate={handleNavClick} />
-          </Suspense>
-        </div>
-      </section>
-
-      {/* ── 9. Pre-Footer Launchpad ── */}
-      <section className="gl-launchpad">
-        <div className="gl-launchpad-box">
-          <h2 className="gl-launchpad-title">Ready for real-time benchmarking?</h2>
-          <p className="gl-launchpad-sub">
-            Jump into multi-lane arenas, run deterministic races, inspect pseudocode, and benchmark execution times live.
-          </p>
-          <button
-            type="button"
-            className="gl-btn-primary"
-            style={{ padding: '12px 28px', fontSize: '0.96rem' }}
-            onClick={() => handleNavClick('sorting')}
+          <Suspense
+            fallback={<div className="lp-canvas-skeleton" aria-label="Loading directory…" />}
           >
-            <Zap size={17} />
-            <span>Launch Sorting Race</span>
-            <ArrowRight size={16} />
-          </button>
-        </div>
-      </section>
+            <AlgorithmMatrix hideHeader onNavigate={handleNavClick} />
+          </Suspense>
+        </section>
 
-      {/* ── 10. Minimalist Footer ── */}
-      <footer className="gl-footer">
-        <div className="gl-footer-grid">
-          <div>
-            <div className="gl-nav-brand" onClick={() => scrollToSection('hero')}>
-              <AlgoRaceLogo size={26} showText={true} />
+        {/* 5. Anchored Close Strip */}
+        <section className="lp-close-band">
+          <div className="lp-close-inner">
+            <div className="lp-close-copy">
+              <h2 className="lp-close-title">Start a deterministic race</h2>
+              <p className="lp-close-sub">
+                Compare up to six algorithms simultaneously, inspect per-step invariants, and store
+                calibrated runs in Benchmarks.
+              </p>
             </div>
-            <p style={{ fontSize: '0.86rem', color: '#64748b', marginTop: '14px', lineHeight: 1.6, maxWidth: '280px' }}>
-              High-precision algorithm benchmarking and visualization engine for computer scientists and engineers.
+            <div className="lp-close-actions">
+              <button
+                type="button"
+                className="lp-btn lp-btn-primary lp-btn-lg"
+                onClick={() => handleNavClick('sorting')}
+              >
+                <span>Open Sorting Arena</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="lp-btn lp-btn-secondary lp-btn-lg"
+                onClick={() => handleNavClick('history')}
+              >
+                <History size={15} aria-hidden="true" />
+                <span>Benchmarks</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Footer */}
+      <footer className="lp-footer">
+        <div className="lp-footer-grid">
+          <div className="lp-footer-brand">
+            <button
+              type="button"
+              className="lp-brand-btn"
+              onClick={() => scrollToSection('lp-hero')}
+              aria-label="Back to top"
+            >
+              <AlgoRaceLogo size={26} showText={true} />
+            </button>
+            <p>
+              Real-time algorithm visualization and microsecond benchmarking workbench built with
+              React 18, TypeScript, Spring Boot 3.4, and HTML5 Canvas.
             </p>
           </div>
 
           <div>
-            <h4 className="gl-footer-col-title">Arenas</h4>
-            <ul className="gl-footer-links">
-              <li><button type="button" className="gl-footer-link" onClick={() => handleNavClick('sorting')}><span>Sorting Arena</span> <kbd>1</kbd></button></li>
-              <li><button type="button" className="gl-footer-link" onClick={() => handleNavClick('searching')}><span>Search Arena</span> <kbd>2</kbd></button></li>
-              <li><button type="button" className="gl-footer-link" onClick={() => handleNavClick('pathfinding')}><span>Pathfinding Grid</span> <kbd>3</kbd></button></li>
-              <li><button type="button" className="gl-footer-link" onClick={() => handleNavClick('dp')}><span>DP Matrix</span> <kbd>4</kbd></button></li>
-              <li><button type="button" className="gl-footer-link" onClick={() => handleNavClick('trees')}><span>Tree Balancing</span> <kbd>5</kbd></button></li>
+            <h3 className="lp-footer-heading">Arenas</h3>
+            <ul className="lp-footer-list">
+              <li>
+                <button type="button" onClick={() => handleNavClick('sorting')}>
+                  <span>Sorting Arena</span>
+                  <kbd className="lp-kbd">1</kbd>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => handleNavClick('searching')}>
+                  <span>Search Arena</span>
+                  <kbd className="lp-kbd">2</kbd>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => handleNavClick('pathfinding')}>
+                  <span>Pathfinding Grid</span>
+                  <kbd className="lp-kbd">3</kbd>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => handleNavClick('dp')}>
+                  <span>DP Matrix</span>
+                  <kbd className="lp-kbd">4</kbd>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => handleNavClick('trees')}>
+                  <span>Tree Arena</span>
+                  <kbd className="lp-kbd">5</kbd>
+                </button>
+              </li>
             </ul>
           </div>
 
           <div>
-            <h4 className="gl-footer-col-title">Telemetry</h4>
-            <ul className="gl-footer-links">
-              <li><button type="button" className="gl-footer-link" onClick={() => handleNavClick('history')}><span>Benchmarks</span> <kbd>H</kbd></button></li>
-              <li><button type="button" className="gl-footer-link" onClick={() => handleNavClick('settings')}><span>Audio & Display</span> <kbd>S</kbd></button></li>
-              <li><button type="button" className="gl-footer-link" onClick={() => scrollToSection('simulator')}><span>Canvas Simulator</span></button></li>
-              <li><button type="button" className="gl-footer-link" onClick={() => scrollToSection('matrix')}><span>Complexity Matrix</span></button></li>
+            <h3 className="lp-footer-heading">Workspaces</h3>
+            <ul className="lp-footer-list">
+              <li>
+                <button type="button" onClick={() => handleNavClick('quiz')}>
+                  <span>AlgoGym Arena</span>
+                  <kbd className="lp-kbd">Q</kbd>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => handleNavClick('history')}>
+                  <span>Benchmarks</span>
+                  <kbd className="lp-kbd">H</kbd>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => handleNavClick('settings')}>
+                  <span>Settings</span>
+                  <kbd className="lp-kbd">S</kbd>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => scrollToSection('workbench')}>
+                  <span>Live Sandbox</span>
+                </button>
+              </li>
             </ul>
           </div>
 
           <div>
-            <h4 className="gl-footer-col-title">Project</h4>
-            <ul className="gl-footer-links">
+            <h3 className="lp-footer-heading">Project</h3>
+            <ul className="lp-footer-list">
               <li>
                 <a
                   href="https://github.com/Sanan507/AlgorithmRaceVisualizer"
                   target="_blank"
                   rel="noreferrer"
-                  className="gl-footer-link"
-                  style={{ textDecoration: 'none' }}
                 >
                   <span>GitHub Repository</span>
-                  <span style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: 700 }}>★ Star</span>
+                  <span className="lp-star-badge">
+                    <Star size={12} aria-hidden="true" /> Star
+                  </span>
                 </a>
               </li>
-              <li><button type="button" className="gl-footer-link" onClick={() => scrollToSection('architecture')}><span>Architecture</span></button></li>
-              <li><button type="button" className="gl-footer-link" onClick={() => scrollToSection('specs')}><span>Technical Specs</span></button></li>
+              <li>
+                <button type="button" onClick={() => scrollToSection('engine')}>
+                  <span>Architecture</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => scrollToSection('directory')}>
+                  <span>Algorithm Directory</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => handleNavClick('settings')}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <Settings size={13} aria-hidden="true" /> Color Vision &amp; Audio
+                  </span>
+                </button>
+              </li>
             </ul>
           </div>
         </div>
 
-        <div className="gl-footer-bottom">
-          <span>© 2026 AlgoRace. Built by <strong>Sanan</strong>. Open source on GitHub.</span>
-          <span className="gl-footer-meta">React 18 · TypeScript · Spring Boot 3.4 · HTML5 Canvas · Web Audio</span>
+        <div className="lp-footer-bottom">
+          <span>© 2026 AlgoRace. Built by Muhammad Sanan Sarwar.</span>
+          <span className="lp-footer-tech">
+            React 18 · TypeScript · Java 21 · Spring Boot 3.4 · Canvas 2D
+          </span>
         </div>
       </footer>
     </div>

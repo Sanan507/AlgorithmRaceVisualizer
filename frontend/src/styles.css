@@ -7105,8 +7105,8 @@ input[type="range"] {
 
 /* ---- 1. PAGE ROOT, GLOW BLOBS, GRID OVERLAY ---- */
 :root[data-theme='light'] .landing-page {
-  background-color: var(--gl-bg) !important;
-  color: var(--gl-text-primary) !important;
+  background-color: var(--color-bg-primary) !important;
+  color: var(--color-text-primary) !important;
   color-scheme: light !important;
 }
 

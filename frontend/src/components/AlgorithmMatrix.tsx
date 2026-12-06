@@ -333,9 +333,10 @@ const ALGORITHM_DATA: AlgorithmItem[] = [
 
 interface Props {
   onNavigate: (category: 'sorting' | 'searching' | 'pathfinding' | 'dp' | 'trees' | 'quiz' | 'history' | 'settings') => void;
+  hideHeader?: boolean;
 }
 
-export function AlgorithmMatrix({ onNavigate }: Props) {
+export function AlgorithmMatrix({ onNavigate, hideHeader = false }: Props) {
   const [filterCategory, setFilterCategory] = useState<'all' | 'sorting' | 'searching' | 'pathfinding' | 'dp' | 'trees'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -360,16 +361,21 @@ export function AlgorithmMatrix({ onNavigate }: Props) {
   return (
     <div className="algorithm-matrix-section">
       <div className="matrix-header">
-        <h2 className="matrix-title">Benchmark Directory</h2>
-        <p className="matrix-subtitle">
-          Explore asymptotic time and space bounds across supported competitive algorithm suites.
-        </p>
+        {!hideHeader && (
+          <>
+            <h2 className="matrix-title">Benchmark Directory</h2>
+            <p className="matrix-subtitle">
+              Explore asymptotic time and space bounds across supported competitive algorithm suites.
+            </p>
+          </>
+        )}
 
         <div className="matrix-controls">
           <div className="category-filter-pills">
             {(['all', 'sorting', 'searching', 'pathfinding', 'dp', 'trees'] as const).map((cat) => (
               <button
                 key={cat}
+                type="button"
                 className={`filter-pill ${filterCategory === cat ? 'active' : ''}`}
                 onClick={() => setFilterCategory(cat)}
               >
@@ -389,10 +395,13 @@ export function AlgorithmMatrix({ onNavigate }: Props) {
           </div>
 
           <div className="matrix-search-box">
-            <Search size={16} className="search-icon" />
+            <Search size={16} className="search-icon" aria-hidden="true" />
             <input
               type="text"
-              placeholder="Search algorithm or complexity..."
+              placeholder="Search algorithm or complexity…"
+              aria-label="Search algorithms by name or complexity"
+              spellCheck={false}
+              autoComplete="off"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="matrix-search-input"
@@ -450,12 +459,13 @@ export function AlgorithmMatrix({ onNavigate }: Props) {
                 </td>
                 <td className="cell-action">
                   <button
+                    type="button"
                     className="matrix-launch-btn"
                     onClick={() => onNavigate(algo.category)}
                     title={`Launch ${algo.name} in ${algo.categoryLabel}`}
                   >
                     <span>Launch</span>
-                    <Play size={12} />
+                    <Play size={12} aria-hidden="true" />
                   </button>
                 </td>
               </tr>
