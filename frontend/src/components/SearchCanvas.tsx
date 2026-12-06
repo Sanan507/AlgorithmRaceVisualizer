@@ -11,18 +11,7 @@
 import React, { useEffect, useRef, memo, useCallback } from 'react';
 import type { SimulationFrame } from '../models/types';
 import { getCanvasScale } from '../utils/canvasScale';
-
-const COLORS = {
-  bgDark: '#0e1015',
-  bgLight: '#faf9f6',
-  gridDark: 'rgba(255, 255, 255, 0.03)',
-  gridLight: 'rgba(20, 21, 24, 0.06)',
-  barDark: '#4f46e5',
-  barLight: '#4f46e5',
-  visit: '#7c3aed',
-  current: '#ff9e00',
-  found: '#10b981',
-};
+import { getCanvasPalette } from '../utils/canvasPalette';
 
 interface SearchCanvasProps {
   frame?: SimulationFrame | null;
@@ -67,14 +56,15 @@ export const SearchCanvas = memo(function SearchCanvas({
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const isLight = document.documentElement.dataset.theme === 'light';
+    const palette = getCanvasPalette();
+    const isLight = palette.isLight;
 
     // 1. Draw background
-    ctx.fillStyle = isLight ? COLORS.bgLight : COLORS.bgDark;
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, w, h);
 
     // 2. Draw horizontal ambient grid lines
-    ctx.strokeStyle = isLight ? COLORS.gridLight : COLORS.gridDark;
+    ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let y = 40; y < h; y += 40) {
@@ -133,38 +123,27 @@ export const SearchCanvas = memo(function SearchCanvas({
       const x = gap + index * (barW + gap);
       const y = h - barH - 12;
 
-      let fillColor = isLight ? COLORS.barLight : COLORS.barDark;
-      let isGlow = false;
-
-      if (index === foundIndex) {
-        fillColor = COLORS.found;
-        isGlow = true;
-      } else if (highlights.includes(index) && (!isMultiBoundSearch || index === activeProbe)) {
-        fillColor = COLORS.current;
-        isGlow = true;
-      } else if (searchPath.includes(index)) {
-        fillColor = COLORS.visit;
-      }
+      const isFound = index === foundIndex;
+      const isCurrent = !isFound && highlights.includes(index) && (!isMultiBoundSearch || index === activeProbe);
+      const isVisited = !isFound && !isCurrent && searchPath.includes(index);
+      const isGlow = isFound || isCurrent;
 
       // Draw Bar Rect with rounded top corners and rich vertical gradient
       const radius = Math.min(4, Math.max(1, Math.floor(barW / 3)));
       const gradient = ctx.createLinearGradient(x, y, x, y + barH);
 
-      if (index === foundIndex) {
-        gradient.addColorStop(0, '#34d399');
-        gradient.addColorStop(1, '#059669');
-      } else if (highlights.includes(index) && (!isMultiBoundSearch || index === activeProbe)) {
-        gradient.addColorStop(0, '#fbbf24');
-        gradient.addColorStop(1, '#d97706');
-      } else if (searchPath.includes(index)) {
-        gradient.addColorStop(0, '#a855f7');
-        gradient.addColorStop(1, '#7e22ce');
-      } else if (isLight) {
-        gradient.addColorStop(0, '#6366f1');
-        gradient.addColorStop(1, '#4338ca');
+      if (isFound) {
+        gradient.addColorStop(0, palette.sortedTop);
+        gradient.addColorStop(1, palette.sortedBot);
+      } else if (isCurrent) {
+        gradient.addColorStop(0, palette.compareTop);
+        gradient.addColorStop(1, palette.compareBot);
+      } else if (isVisited) {
+        gradient.addColorStop(0, palette.searchVisitTop);
+        gradient.addColorStop(1, palette.searchVisitBot);
       } else {
-        gradient.addColorStop(0, '#6366f1');
-        gradient.addColorStop(1, '#312e81');
+        gradient.addColorStop(0, palette.barTop);
+        gradient.addColorStop(1, palette.barBot);
       }
 
       ctx.fillStyle = gradient;
@@ -178,7 +157,7 @@ export const SearchCanvas = memo(function SearchCanvas({
 
       // Top glowing accent cap
       if (isGlow) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.fillStyle = palette.specialCap;
         if (typeof ctx.roundRect === 'function' && barW > 2) {
           ctx.beginPath();
           ctx.roundRect(x, y, barW, 2, [radius, radius, 0, 0]);
@@ -188,17 +167,17 @@ export const SearchCanvas = memo(function SearchCanvas({
         }
       } else if (barW >= 6) {
         // Subtle crisp 1px top highlight rim on inactive bars for tactile depth
-        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.2)';
+        ctx.fillStyle = palette.barRim;
         ctx.fillRect(x + 1, y, Math.max(1, barW - 2), 1);
       }
 
       // Value label
       if (barW >= 8 || n <= 45) {
         ctx.fillStyle = isLight
-          ? '#141518'
+          ? palette.labelDefault
           : isGlow
-          ? '#ffffff'
-          : 'rgba(243, 244, 246, 0.88)';
+          ? palette.labelSpecial
+          : palette.labelDefault;
         const fontSize = barW < 12 ? 8 : 10;
         ctx.font = `${isGlow ? '700 ' : ''}${fontSize}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
@@ -272,7 +251,7 @@ export const SearchCanvas = memo(function SearchCanvas({
     });
     mutationObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'class'],
+      attributeFilter: ['data-theme', 'data-accessibility', 'class'],
     });
 
     return () => {

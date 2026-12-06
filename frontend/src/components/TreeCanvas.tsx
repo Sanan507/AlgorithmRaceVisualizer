@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, memo, useCallback } from 'react';
 import { TreeNodeDto, TreeSimulationFrame } from '../models/types';
 import { getCanvasScale } from '../utils/canvasScale';
+import { getCanvasPalette } from '../utils/canvasPalette';
 
 export interface TreeNode {
   val?: number;
@@ -90,11 +91,13 @@ export const TreeCanvas = memo(function TreeCanvas({
     const currentW = w;
     const currentH = h;
 
+    const palette = getCanvasPalette();
+
     // Clear canvas
     ctx.clearRect(0, 0, currentW, currentH);
 
     // Draw subtle grid lines in a single path batch
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+    ctx.strokeStyle = palette.treeGrid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 0; x < currentW; x += 40) {
@@ -111,7 +114,7 @@ export const TreeCanvas = memo(function TreeCanvas({
     const currentTreeType = targetTreeType ?? treeTypeRef.current ?? treeType;
 
     if (!currentStep || !currentStep.root) {
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+      ctx.fillStyle = palette.treeEmptyText;
       ctx.font = '500 14px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Tree canvas is empty. Enter a value above and click Insert or select a Preset.', currentW / 2, currentH / 2);
@@ -146,7 +149,7 @@ export const TreeCanvas = memo(function TreeCanvas({
         ctx.beginPath();
         ctx.moveTo(x, y + 20);
         ctx.lineTo(nextX, nextY - 20);
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+        ctx.strokeStyle = palette.treeEdge;
         ctx.lineWidth = 2;
         ctx.stroke();
         drawNode(node.left, nextX, nextY, Math.max(offset / 1.9, 28), depth + 1);
@@ -159,7 +162,7 @@ export const TreeCanvas = memo(function TreeCanvas({
         ctx.beginPath();
         ctx.moveTo(x, y + 20);
         ctx.lineTo(nextX, nextY - 20);
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+        ctx.strokeStyle = palette.treeEdge;
         ctx.lineWidth = 2;
         ctx.stroke();
         drawNode(node.right, nextX, nextY, Math.max(offset / 1.9, 28), depth + 1);
@@ -174,14 +177,24 @@ export const TreeCanvas = memo(function TreeCanvas({
 
       if (currentTreeType === 'red_black') {
         const isRed = node.color === 'RED';
-        ctx.fillStyle = isRed ? '#ef4444' : '#1e293b';
-        ctx.strokeStyle = isActive ? '#fbbf24' : isHighlighted ? '#3b82f6' : isRed ? '#f87171' : '#64748b';
+        ctx.fillStyle = isRed ? palette.treeRed : palette.treeBlack;
+        ctx.strokeStyle = isActive
+          ? palette.treeActiveStroke
+          : isHighlighted
+          ? palette.treeHighlightStroke
+          : isRed
+          ? palette.treeRedStroke
+          : palette.treeBlackStroke;
         ctx.lineWidth = isActive ? 4 : 2;
       } else {
-        if (isActive) ctx.fillStyle = '#f59e0b';
-        else if (isHighlighted) ctx.fillStyle = '#2563eb';
-        else ctx.fillStyle = '#1e293b';
-        ctx.strokeStyle = isActive ? '#fbbf24' : isHighlighted ? '#60a5fa' : '#64748b';
+        if (isActive) ctx.fillStyle = palette.treeActive;
+        else if (isHighlighted) ctx.fillStyle = palette.treeHighlight;
+        else ctx.fillStyle = palette.treeNode;
+        ctx.strokeStyle = isActive
+          ? palette.treeActiveStroke
+          : isHighlighted
+          ? palette.treeHighlightStroke
+          : palette.treeNodeStroke;
         ctx.lineWidth = isActive ? 3 : 2;
       }
 
@@ -189,7 +202,7 @@ export const TreeCanvas = memo(function TreeCanvas({
       ctx.stroke();
 
       // Text value
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = palette.treeNodeText;
       ctx.font = 'bold 13px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -199,7 +212,7 @@ export const TreeCanvas = memo(function TreeCanvas({
       if (currentTreeType === 'avl' && node.balanceFactor !== undefined) {
         const bf = node.balanceFactor;
         const isUnbalanced = Math.abs(bf) > 1;
-        ctx.fillStyle = isUnbalanced ? '#ef4444' : '#10b981';
+        ctx.fillStyle = isUnbalanced ? palette.treeBalanceWarn : palette.treeBalanceOk;
         ctx.font = 'bold 11px sans-serif';
         ctx.fillText(`BF: ${bf}`, x, y - 27);
       }
@@ -275,7 +288,7 @@ export const TreeCanvas = memo(function TreeCanvas({
     });
     mutationObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'class'],
+      attributeFilter: ['data-theme', 'data-accessibility', 'class'],
     });
 
     return () => {

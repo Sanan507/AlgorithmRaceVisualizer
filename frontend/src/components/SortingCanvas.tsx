@@ -12,20 +12,7 @@
 import React, { useEffect, useRef, memo, useCallback } from 'react';
 import type { SimulationFrame } from '../models/types';
 import { getCanvasScale } from '../utils/canvasScale';
-
-const COLORS = {
-  bgDark: '#0e1015',
-  bgLight: '#faf9f6',
-  gridDark: 'rgba(255, 255, 255, 0.03)',
-  gridLight: 'rgba(20, 21, 24, 0.06)',
-  barDark: '#4f46e5',
-  barLight: '#4f46e5',
-  compare: '#ff9e00',
-  sorted: '#10b981',
-  pivot: '#f72585',
-  heap: '#fb923c',
-  merge: '#0ea5e9',
-};
+import { getCanvasPalette } from '../utils/canvasPalette';
 
 interface SortingCanvasProps {
   frame: SimulationFrame;
@@ -67,14 +54,15 @@ export const SortingCanvas = memo(function SortingCanvas({
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const isLight = document.documentElement.dataset.theme === 'light';
+    const palette = getCanvasPalette();
+    const isLight = palette.isLight;
 
     // 1. Draw Background
-    ctx.fillStyle = isLight ? COLORS.bgLight : COLORS.bgDark;
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, w, h);
 
     // 2. Draw ambient horizontal grid lines (single stroke batch)
-    ctx.strokeStyle = isLight ? COLORS.gridLight : COLORS.gridDark;
+    ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let y = 40; y < h; y += 40) {
@@ -125,52 +113,34 @@ export const SortingCanvas = memo(function SortingCanvas({
       const x = gap + index * (barW + gap);
       const y = h - barH - 12;
 
-      let fillColor = isLight ? COLORS.barLight : COLORS.barDark;
-      let isSpecial = false;
-
-      if (isDone) {
-        fillColor = COLORS.sorted;
-      } else if (index === pivotIdx && pivotIdx >= 0) {
-        fillColor = COLORS.pivot;
-        isSpecial = true;
-      } else if (index === heapIdx && heapIdx >= 0) {
-        fillColor = COLORS.heap;
-        isSpecial = true;
-      } else if (hasHighlights && highlights.includes(index)) {
-        fillColor = COLORS.compare;
-        isSpecial = true;
-      } else if (mergeStart >= 0 && mergeEnd >= 0 && index >= mergeStart && index <= mergeEnd) {
-        fillColor = COLORS.merge;
-        isSpecial = true;
-      }
+      const isPivot = index === pivotIdx && pivotIdx >= 0;
+      const isHeap = index === heapIdx && heapIdx >= 0;
+      const isHighlighted = hasHighlights && highlights.includes(index);
+      const isMerge = mergeStart >= 0 && mergeEnd >= 0 && index >= mergeStart && index <= mergeEnd;
+      const isSpecial = !isDone && (isPivot || isHeap || isHighlighted || isMerge);
 
       // Draw Bar Rect with rounded top corners and rich vertical gradient
       const radius = Math.min(4, Math.max(1, Math.floor(barW / 3)));
       const gradient = ctx.createLinearGradient(x, y, x, y + barH);
 
       if (isDone) {
-        gradient.addColorStop(0, '#34d399');
-        gradient.addColorStop(1, '#059669');
-      } else if (index === pivotIdx && pivotIdx >= 0) {
-        gradient.addColorStop(0, '#f472b6');
-        gradient.addColorStop(1, '#be185d');
-      } else if (index === heapIdx && heapIdx >= 0) {
-        gradient.addColorStop(0, '#fb923c');
-        gradient.addColorStop(1, '#ea580c');
-      } else if (hasHighlights && highlights.includes(index)) {
-        gradient.addColorStop(0, '#fbbf24');
-        gradient.addColorStop(1, '#d97706');
-      } else if (mergeStart >= 0 && mergeEnd >= 0 && index >= mergeStart && index <= mergeEnd) {
-        gradient.addColorStop(0, '#38bdf8');
-        gradient.addColorStop(1, '#0284c7');
-      } else if (isLight) {
-        // Modern SaaS royal indigo with subtle soft gradient
-        gradient.addColorStop(0, '#6366f1');
-        gradient.addColorStop(1, '#4338ca');
+        gradient.addColorStop(0, palette.sortedTop);
+        gradient.addColorStop(1, palette.sortedBot);
+      } else if (isPivot) {
+        gradient.addColorStop(0, palette.pivotTop);
+        gradient.addColorStop(1, palette.pivotBot);
+      } else if (isHeap) {
+        gradient.addColorStop(0, palette.heapTop);
+        gradient.addColorStop(1, palette.heapBot);
+      } else if (isHighlighted) {
+        gradient.addColorStop(0, palette.compareTop);
+        gradient.addColorStop(1, palette.compareBot);
+      } else if (isMerge) {
+        gradient.addColorStop(0, palette.mergeTop);
+        gradient.addColorStop(1, palette.mergeBot);
       } else {
-        // Dark theme luminous indigo
-        gradient.addColorStop(0, '#6366f1');
-        gradient.addColorStop(1, '#312e81');
+        gradient.addColorStop(0, palette.barTop);
+        gradient.addColorStop(1, palette.barBot);
       }
 
       ctx.fillStyle = gradient;
@@ -184,7 +154,7 @@ export const SortingCanvas = memo(function SortingCanvas({
 
       // Top glowing highlight cap for active elements
       if (isSpecial) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.fillStyle = palette.specialCap;
         if (typeof ctx.roundRect === 'function' && barW > 2) {
           ctx.beginPath();
           ctx.roundRect(x, y, barW, 2, [radius, radius, 0, 0]);
@@ -194,17 +164,17 @@ export const SortingCanvas = memo(function SortingCanvas({
         }
       } else if (barW >= 6) {
         // Subtle crisp 1px top highlight rim on inactive bars for tactile depth
-        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.2)';
+        ctx.fillStyle = palette.barRim;
         ctx.fillRect(x + 1, y, Math.max(1, barW - 2), 1);
       }
 
       // Numerical label above bar (canvas background determines text polarity)
       if (barW >= 8 || n <= 45) {
         ctx.fillStyle = isLight
-          ? '#141518'
+          ? palette.labelDefault
           : isSpecial
-          ? '#ffffff'
-          : 'rgba(243, 244, 246, 0.88)';
+          ? palette.labelSpecial
+          : palette.labelDefault;
         const fontSize = barW < 12 ? 8 : 10;
         ctx.font = `${isSpecial ? '700 ' : ''}${fontSize}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
@@ -278,7 +248,7 @@ export const SortingCanvas = memo(function SortingCanvas({
     });
     mutationObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'class'],
+      attributeFilter: ['data-theme', 'data-accessibility', 'class'],
     });
 
     return () => {

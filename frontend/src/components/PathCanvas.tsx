@@ -12,41 +12,7 @@
 import React, { useEffect, useRef, memo, useCallback } from 'react';
 import type { SimulationFrame } from '../models/types';
 import { getCanvasScale } from '../utils/canvasScale';
-
-const DARK_STATE_COLORS: Record<string, string> = {
-  EMPTY: '#0b0b1e',
-  WALL: '#1e1e31',
-  START: '#10b981',
-  END: '#ff0055',
-  VISITED: '#1e1b4b',
-  VISITED_FORWARD: '#1e1b4b',
-  VISITED_BACKWARD: '#4c1d95',
-  FRONTIER: '#6366f1',
-  FRONTIER_FORWARD: '#0ea5e9',
-  FRONTIER_BACKWARD: '#a855f7',
-  PATH: '#ffd166',
-};
-
-const LIGHT_STATE_COLORS: Record<string, string> = {
-  EMPTY: '#f2f7ff',
-  WALL: '#dae2fd',
-  START: '#10b981',
-  END: '#ff0055',
-  VISITED: '#c0e8ff',
-  VISITED_FORWARD: '#c0e8ff',
-  VISITED_BACKWARD: '#e9d5ff',
-  FRONTIER: '#0ea5e9',
-  FRONTIER_FORWARD: '#0ea5e9',
-  FRONTIER_BACKWARD: '#a855f7',
-  PATH: '#ffd166',
-};
-
-const TERRAIN_COLOR_MAP: Record<number, string> = {
-  3: '#d97706',  // Mud
-  5: '#0284c7',  // Water
-  8: '#16a34a',  // Forest
-  15: '#64748b'  // Mountain
-};
+import { getCanvasPalette } from '../utils/canvasPalette';
 
 interface PathCanvasProps {
   frame: SimulationFrame;
@@ -102,11 +68,12 @@ export const PathCanvas = memo(function PathCanvas({
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const isLight = document.documentElement.dataset.theme === 'light';
-    const stateColors = isLight ? LIGHT_STATE_COLORS : DARK_STATE_COLORS;
+    const palette = getCanvasPalette();
+    const stateColors = palette.pathStates;
+    const terrainMap = palette.terrain;
 
     // Clear background
-    ctx.fillStyle = isLight ? '#f2f7ff' : '#0b0b1e';
+    ctx.fillStyle = palette.pathBg;
     ctx.fillRect(0, 0, w, h);
 
     const rows = currentFrame.grid.length;
@@ -120,7 +87,7 @@ export const PathCanvas = memo(function PathCanvas({
     const innerH = Math.max(1, cellH - pad * 2);
 
     // 2. Draw subtle ambient cell grid outlines
-    ctx.strokeStyle = isLight ? 'rgba(0, 101, 145, 0.08)' : 'rgba(255, 255, 255, 0.035)';
+    ctx.strokeStyle = palette.pathGridLine;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let c = 0; c <= cols; c++) {
@@ -168,7 +135,7 @@ export const PathCanvas = memo(function PathCanvas({
         );
 
         if (cellWeight > 1) {
-          ctx.fillStyle = TERRAIN_COLOR_MAP[cellWeight] ?? '#d97706';
+          ctx.fillStyle = terrainMap[cellWeight] ?? terrainMap[3];
           ctx.globalAlpha = 0.45;
           ctx.fillRect(
             c * cellW + pad,
@@ -185,7 +152,7 @@ export const PathCanvas = memo(function PathCanvas({
     if (weightedEmptyCells.length > 0) {
       for (let i = 0; i < weightedEmptyCells.length; i++) {
         const item = weightedEmptyCells[i];
-        ctx.fillStyle = TERRAIN_COLOR_MAP[item.weight] ?? '#d97706';
+        ctx.fillStyle = terrainMap[item.weight] ?? terrainMap[3];
         ctx.fillRect(
           item.c * cellW + pad,
           item.r * cellH + pad,
@@ -203,25 +170,25 @@ export const PathCanvas = memo(function PathCanvas({
 
       // Outer alpha glow halo
       if (item.state === 'START') {
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.35)';
+        ctx.fillStyle = palette.pathHalos.START;
         ctx.fillRect(x - 1, y - 1, innerW + 2, innerH + 2);
-        ctx.fillStyle = '#10b981';
+        ctx.fillStyle = stateColors.START;
       } else if (item.state === 'END') {
-        ctx.fillStyle = 'rgba(255, 0, 85, 0.35)';
+        ctx.fillStyle = palette.pathHalos.END;
         ctx.fillRect(x - 1, y - 1, innerW + 2, innerH + 2);
-        ctx.fillStyle = '#ff0055';
+        ctx.fillStyle = stateColors.END;
       } else if (item.state === 'PATH') {
-        ctx.fillStyle = 'rgba(255, 209, 102, 0.4)';
+        ctx.fillStyle = palette.pathHalos.PATH;
         ctx.fillRect(x - 1, y - 1, innerW + 2, innerH + 2);
-        ctx.fillStyle = '#ffd166';
+        ctx.fillStyle = stateColors.PATH;
       } else if (item.state === 'FRONTIER' || item.state === 'FRONTIER_FORWARD') {
-        ctx.fillStyle = 'rgba(14, 165, 233, 0.3)';
+        ctx.fillStyle = palette.pathHalos.FRONTIER;
         ctx.fillRect(x - 0.5, y - 0.5, innerW + 1, innerH + 1);
-        ctx.fillStyle = '#0ea5e9';
+        ctx.fillStyle = stateColors[item.state] ?? stateColors.FRONTIER;
       } else if (item.state === 'FRONTIER_BACKWARD') {
-        ctx.fillStyle = 'rgba(168, 85, 247, 0.3)';
+        ctx.fillStyle = palette.pathHalos.FRONTIER_BACKWARD;
         ctx.fillRect(x - 0.5, y - 0.5, innerW + 1, innerH + 1);
-        ctx.fillStyle = '#a855f7';
+        ctx.fillStyle = stateColors.FRONTIER_BACKWARD;
       } else {
         ctx.fillStyle = stateColors[item.state] ?? stateColors.EMPTY;
       }
@@ -230,7 +197,7 @@ export const PathCanvas = memo(function PathCanvas({
 
       // Terrain overlay for weighted visited path cells
       if (item.weight > 1 && item.state !== 'START' && item.state !== 'END') {
-        ctx.fillStyle = TERRAIN_COLOR_MAP[item.weight] ?? '#d97706';
+        ctx.fillStyle = terrainMap[item.weight] ?? terrainMap[3];
         ctx.globalAlpha = 0.45;
         ctx.fillRect(x, y, innerW, innerH);
         ctx.globalAlpha = 1.0;
@@ -240,7 +207,7 @@ export const PathCanvas = memo(function PathCanvas({
     // Batched weight labels pass (only when cell dimensions are large enough)
     const activeWeights = currentWeights;
     if (activeWeights && cellW >= 14 && cellH >= 14) {
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = palette.weightText;
       ctx.font = 'bold 9px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -326,7 +293,7 @@ export const PathCanvas = memo(function PathCanvas({
     });
     mutationObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'class'],
+      attributeFilter: ['data-theme', 'data-accessibility', 'class'],
     });
 
     return () => {

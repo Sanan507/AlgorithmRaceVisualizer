@@ -52,17 +52,17 @@ const ACCESSIBILITY_PRESETS: Array<{
   label: string;
   swatches: [string, string, string];
 }> = [
-  { id: 'default', label: 'Standard', swatches: ['#e04f16', '#3b82f6', '#10b981'] },
-  { id: 'deuteranopia', label: 'Deuteranopia', swatches: ['#0072b2', '#e69f00', '#56b4e9'] },
+  { id: 'default', label: 'Standard', swatches: ['#4f46e5', '#f59e0b', '#10b981'] },
+  { id: 'deuteranopia', label: 'Deuteranopia', swatches: ['#0072b2', '#e69f00', '#009e73'] },
   { id: 'protanopia', label: 'Protanopia', swatches: ['#2563eb', '#eab308', '#06b6d4'] },
   { id: 'high-contrast', label: 'High contrast', swatches: ['#ffff00', '#ff00ff', '#00ffff'] },
 ];
 
 const TOKEN_CALIBRATION_BARS = [
-  { label: 'Idle', heightPct: 48, colorVar: 'var(--color-border-strong)' },
-  { label: 'Comparing', heightPct: 76, colorVar: 'var(--color-comparing, #3b82f6)' },
+  { label: 'Idle', heightPct: 48, colorVar: 'var(--viz-bar, #4f46e5)' },
+  { label: 'Comparing', heightPct: 76, colorVar: 'var(--color-comparing, #f59e0b)' },
   { label: 'Swapping', heightPct: 92, colorVar: 'var(--color-swapping, #e04f16)' },
-  { label: 'Pivot', heightPct: 64, colorVar: 'var(--color-pivot, #8b5cf6)' },
+  { label: 'Pivot', heightPct: 64, colorVar: 'var(--color-pivot, #ec4899)' },
   { label: 'Sorted', heightPct: 100, colorVar: 'var(--color-sorted, #10b981)' },
 ];
 

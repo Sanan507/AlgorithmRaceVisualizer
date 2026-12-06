@@ -8,6 +8,8 @@ import { workerSimulationService } from '../services/workerSimulationService';
 import { RaceResponse, SimulationFrame } from '../models/types';
 import { Trophy, Play, RotateCcw } from 'lucide-react';
 import { getCanvasScale } from '../utils/canvasScale';
+import { getCanvasPalette } from '../utils/canvasPalette';
+import { useTheme } from '../context/ThemeContext';
 
 interface GymShowdownCanvasProps {
   algorithms: string[];
@@ -24,6 +26,7 @@ export const GymShowdownCanvas: React.FC<GymShowdownCanvasProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<Record<string, HTMLCanvasElement | null>>({});
+  const { themeMode, accessibilityMode } = useTheme();
   
   const [simulationData, setSimulationData] = useState<RaceResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -119,6 +122,7 @@ export const GymShowdownCanvas: React.FC<GymShowdownCanvasProps> = ({
   useEffect(() => {
     if (!simulationData) return;
 
+    const palette = getCanvasPalette(themeMode, accessibilityMode);
     const maxValue = Math.max(...dataset, 1);
 
     simulationData.lanes.forEach((lane) => {
@@ -156,15 +160,15 @@ export const GymShowdownCanvas: React.FC<GymShowdownCanvasProps> = ({
         const x = i * (barWidth + 1);
         const y = height - barHeight;
 
-        let fillStyle = '#38bdf8'; // Default cyan
+        let fillStyle = palette.barTop;
         if (isDone) {
-          fillStyle = '#10b981'; // Emerald done
+          fillStyle = palette.sortedBot;
         } else if (frame?.pivotIndex !== undefined && frame.pivotIndex >= 0 && i === frame.pivotIndex) {
-          fillStyle = '#f72585'; // Pivot
+          fillStyle = palette.pivotBot;
         } else if (highlight.includes(i)) {
-          fillStyle = '#f59e0b'; // Amber compare/highlight
+          fillStyle = palette.compareBot;
         } else if (winnerName && winnerName === lane.name && frameIndex >= maxFrames - 1) {
-          fillStyle = '#10b981'; // Emerald winner
+          fillStyle = palette.sortedBot;
         }
 
         ctx.fillStyle = fillStyle;
@@ -173,7 +177,7 @@ export const GymShowdownCanvas: React.FC<GymShowdownCanvasProps> = ({
 
       ctx.restore();
     });
-  }, [simulationData, frameIndex, dataset, winnerName]);
+  }, [simulationData, frameIndex, dataset, winnerName, themeMode, accessibilityMode]);
 
   const handleTogglePlay = () => {
     if (frameIndex >= maxFrames - 1) {
